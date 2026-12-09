@@ -1,7 +1,7 @@
 // Agenda de SMP Tijuana: horarios (configurables en /admin), citas en KV y avisos por WhatsApp.
 export const TZ = "America/Tijuana";
 
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 export const DEFAULT_SETTINGS = {
   slotMinutes: 60,        // cada cuánto puede empezar una cita
   durationMinutes: 180,   // cuánto tiempo aparta cada procedimiento
@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   holdHours: 24,          // horas que se aparta un horario esperando el anticipo
   depositAmount: "",      // p. ej. "100"
   depositCurrency: "USD",
-  depositInfo: "Zelle: Monica Romero Martinez, 551-268-7968 (checking account ...7348).",
+  depositInfo: "Zelle (USD): Monica Romero Martinez, 551-268-7968 (checking account ...7348).\nTransferencia en México (MXN): Mercado Pago, CLABE 722969010072149586, a nombre de José Carlos Alcalá.",
   depositImages: ["/pagos/zelle.jpg"], // imágenes que se le muestran al paciente
   // 0=domingo ... 6=sábado; cada día una lista de rangos [inicio, fin]
   week: { 0: [["09:00", "15:00"]], 1: [["09:00", "15:00"]], 2: [["09:00", "15:00"]], 3: [["09:00", "15:00"]], 4: [["09:00", "15:00"]], 5: [["09:00", "15:00"]], 6: [["09:00", "19:00"]] },
