@@ -58,6 +58,11 @@ export async function onRequestPost({ request, env }) {
       appts, freeCount: free.length,
     });
   }
+  if (b.voices) {
+    if (!env.RETELL_API_KEY) return json({ error: "voice_not_configured" });
+    const r = await fetch("https://api.retellai.com/list-voices", { headers: { authorization: "Bearer " + env.RETELL_API_KEY } });
+    return json({ status: r.status, voices: r.ok ? await r.json() : (await r.text()).slice(0, 300) });
+  }
   if (b.calls) {
     if (!env.RETELL_API_KEY) return json({ calls: [], error: "voice_not_configured" });
     if (b.callId) {
