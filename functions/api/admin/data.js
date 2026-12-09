@@ -32,6 +32,7 @@ export async function onRequestPost({ request, env }) {
     return json({
       settings: { slotMinutes: st.slotMinutes, daysAhead: st.daysAhead, minNoticeHours: st.minNoticeHours, week: st.week, blocked: st.blocked },
       calendarUrl: origin + "/api/calendar.ics?k=" + st.calToken,
+      voiceToolsUrl: origin + "/api/voice/tools?k=" + st.toolToken,
       appts, freeCount: free.length,
     });
   }

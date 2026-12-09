@@ -103,6 +103,8 @@ export function describeSlots(slots, max = 60) {
 export async function createAppointment(env, a) {
   const slots = await freeSlots(env);
   if (!slots.some((x) => x.date === a.date && x.time === a.time)) return { ok: false, reason: "slot_taken" };
+  const lockKey = `slot:${a.date}T${a.time}`;
+  if (await env.CHATS.get(lockKey)) return { ok: false, reason: "slot_taken" };
   const id = crypto.randomUUID().slice(0, 8);
   const now = new Date().toISOString();
   const rec = {
@@ -110,6 +112,7 @@ export async function createAppointment(env, a) {
     name: String(a.name || "").slice(0, 80), phone: String(a.phone || "").slice(0, 30),
     service: String(a.service || "").slice(0, 120), lang: a.lang || "", source: a.source || "chat", chatId: a.chatId || "",
   };
+  await env.CHATS.put(lockKey, id);
   await env.CHATS.put(`appt:${a.date}T${a.time}:${id}`, JSON.stringify(rec), { metadata: rec });
   return { ok: true, appt: rec };
 }
@@ -119,6 +122,8 @@ export async function cancelAppointment(env, key) {
   const rec = await env.CHATS.get(key, "json");
   if (!rec) return false;
   rec.status = "cancelled";
+  const lockKey = `slot:${rec.date}T${rec.time}`;
+  if ((await env.CHATS.get(lockKey)) === rec.id) await env.CHATS.delete(lockKey);
   await env.CHATS.put(key, JSON.stringify(rec), { metadata: rec });
   return true;
 }
