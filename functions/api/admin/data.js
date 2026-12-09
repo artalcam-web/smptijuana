@@ -1,4 +1,4 @@
-import { getSettings, cleanSettings, listAppointments, cancelAppointment, freeSlots } from "../../_lib/booking.js";
+import { getSettings, cleanSettings, listAppointments, cancelAppointment, confirmAppointment, getAppointment, freeSlots } from "../../_lib/booking.js";
 // Datos para el panel privado. Requiere la variable ADMIN_PASSWORD en Cloudflare.
 const json = (d, s = 200) =>
   new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -19,18 +19,40 @@ export async function onRequestPost({ request, env }) {
     await new Promise((r) => setTimeout(r, 800));
     return json({ error: "wrong_password" }, 401);
   }
+  if (b.img) {
+    // Foto de un chat: img = "chatId:imgId", o "deposit"
+    const k = "img:" + String(b.img).replace(/[^a-zA-Z0-9:]/g, "");
+    return json({ data: await env.CHATS.get(k) });
+  }
   if (b.agenda) {
     let st = await getSettings(env);
     if (b.save) {
       st = cleanSettings(b.save, st);
       await env.CHATS.put("settings:agenda", JSON.stringify(st));
     }
+    if (b.addDepositImage) {
+      const d = String(b.addDepositImage);
+      if (/^data:image\/(jpeg|png|webp);base64,/.test(d) && d.length < 2_500_000) {
+        const k = Date.now().toString(36);
+        await env.CHATS.put("depositimg:" + k, d);
+        st.depositImages = (st.depositImages || []).concat("/api/deposit-image?k=" + k).slice(0, 6);
+        await env.CHATS.put("settings:agenda", JSON.stringify(st));
+      }
+    }
+    if (b.removeDepositImage) {
+      const u = String(b.removeDepositImage);
+      st.depositImages = (st.depositImages || []).filter((x) => x !== u);
+      const m = u.match(/k=(\w+)/); if (m) await env.CHATS.delete("depositimg:" + m[1]);
+      await env.CHATS.put("settings:agenda", JSON.stringify(st));
+    }
     if (b.cancel) await cancelAppointment(env, String(b.cancel));
+    if (b.confirm) await confirmAppointment(env, String(b.confirm));
+    if (b.appt) return json({ appt: await getAppointment(env, String(b.appt)) });
     const origin = new URL(request.url).origin;
     const appts = await listAppointments(env);
-    const free = await freeSlots(env, st);
+    const free = await freeSlots(env, st, appts);
     return json({
-      settings: { slotMinutes: st.slotMinutes, daysAhead: st.daysAhead, minNoticeHours: st.minNoticeHours, week: st.week, blocked: st.blocked },
+      settings: { slotMinutes: st.slotMinutes, durationMinutes: st.durationMinutes, holdHours: st.holdHours, daysAhead: st.daysAhead, minNoticeHours: st.minNoticeHours, week: st.week, blocked: st.blocked, depositAmount: st.depositAmount, depositCurrency: st.depositCurrency, depositInfo: st.depositInfo, depositImages: st.depositImages || [] },
       calendarUrl: origin + "/api/calendar.ics?k=" + st.calToken,
       voiceToolsUrl: origin + "/api/voice/tools?k=" + st.toolToken,
       appts, freeCount: free.length,

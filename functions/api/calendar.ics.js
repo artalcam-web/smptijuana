@@ -6,7 +6,7 @@ export async function onRequestGet({ request, env }) {
   const k = new URL(request.url).searchParams.get("k") || "";
   if (!k || k !== s.calToken) return new Response("not found", { status: 404 });
   const appts = await listAppointments(env);
-  return new Response(buildICS(appts, s.slotMinutes), {
+  return new Response(buildICS(appts, s.durationMinutes), {
     headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store" },
   });
 }

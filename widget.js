@@ -25,6 +25,8 @@
   + '.smp-msg.bot{background:#fff;align-self:flex-start;border-top-left-radius:2px;}'
   + '.smp-msg.me{background:#dcf8c6;align-self:flex-end;border-top-right-radius:2px;}'
   + '.smp-msg.typing{opacity:.6;font-style:italic;}'
+  + '.smp-msg img{display:block;max-width:220px;max-height:260px;border-radius:8px;margin-top:4px;}'
+  + '.smp-clip{width:42px;height:42px;border-radius:50%;border:none;background:transparent;color:#54656f;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;}.smp-clip svg{width:24px;height:24px;}'
   + '.smp-form{display:flex;gap:8px;align-items:center;background:#f0f0f0;padding:8px max(10px,calc((100% - 760px)/2));padding-bottom:max(8px,env(safe-area-inset-bottom));}'
   + '.smp-form input{flex:1;border:none;border-radius:999px;padding:12px 16px;font:inherit;font-size:16px;outline:none;background:#fff;}'
   + '.smp-send{width:46px;height:46px;border-radius:50%;border:none;background:#075e54;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;}'
@@ -49,7 +51,7 @@
   +   '<div class="smp-head"><button class="smp-back" id="smp-chat-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>'
   +   '<div class="smp-av">SMP</div><div><strong>SMP Tijuana</strong><small>' + t('en línea · responde al instante','online · replies instantly') + '</small></div></div>'
   +   '<div class="smp-msgs" id="smp-msgs"></div>'
-  +   '<form class="smp-form" id="smp-form"><input id="smp-input" autocomplete="off" maxlength="1000" placeholder="' + t('Escribe tu mensaje…','Type your message…') + '">'
+  +   '<form class="smp-form" id="smp-form"><button type="button" class="smp-clip" id="smp-clip" aria-label="Photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="smp-file" accept="image/*" multiple style="display:none"><input id="smp-input" autocomplete="off" maxlength="1000" placeholder="' + t('Escribe tu mensaje…','Type your message…') + '">'
   +   '<button class="smp-send" id="smp-send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></form>'
   + '</div>'
   + '<div class="smp-box" id="smp-call" role="dialog" aria-label="Call">'
@@ -75,14 +77,14 @@
   try { var saved=JSON.parse(localStorage.getItem('smp_chat')||'null'); if(saved&&saved.id&&Array.isArray(saved.h)){chatId=saved.id; history=saved.h;} } catch(e){}
   if(!chatId){ chatId=(Date.now().toString(36)+Math.random().toString(36).slice(2,10)); }
   function persist(){ try{ localStorage.setItem('smp_chat',JSON.stringify({id:chatId,h:history.slice(-60)})); }catch(e){} }
-  function add(text,who,extra){ var d=document.createElement('div'); d.className='smp-msg '+who+(extra?' '+extra:''); d.textContent=text; msgsEl.appendChild(d); msgsEl.scrollTop=msgsEl.scrollHeight; return d; }
+  function add(text,who,extra,img){ var d=document.createElement('div'); d.className='smp-msg '+who+(extra?' '+extra:''); d.textContent=text||''; [].concat(img||[]).forEach(function(u){ var i=document.createElement('img'); i.src=u; i.alt=''; i.onload=function(){ msgsEl.scrollTop=msgsEl.scrollHeight; }; i.onclick=function(){ window.open(u,'_blank'); }; d.appendChild(i); }); msgsEl.appendChild(d); msgsEl.scrollTop=msgsEl.scrollHeight; return d; }
   function openChat(){
     $('smp-call').classList.remove('open');
     box.classList.add('open'); document.body.classList.add('smp-full');
     if(!msgsEl.children.length && history.length){ history.forEach(function(m){ add(m.content, m.role==='user'?'me':'bot'); }); }
     if(!msgsEl.children.length){
-      add(t('¡Hola! Soy la asistente de SMP Tijuana. ¿Te ayudo con información de la micropigmentación capilar o a agendar tu consulta gratis?',
-            'Hi! I\'m the SMP Tijuana assistant. Can I help you with scalp micropigmentation info or book your free consultation?'),'bot');
+      add(t('¡Hola! Soy la asistente de SMP Tijuana. Cuéntame qué te gustaría mejorar (entradas, coronilla, calvicie, poca densidad o una cicatriz) y te ayudo a apartar tu procedimiento. 📎 Puedes mandarme fotos aquí.',
+            'Hi! I\'m the SMP Tijuana assistant. Tell me what you\'d like to improve (hairline, crown, baldness, thinning or a scar) and I\'ll help you book your procedure. 📎 You can send me photos here.'),'bot');
     }
     input.focus();
     if (window.fbq) try { fbq('track','Contact',{method:'chat'}); } catch(e){}
@@ -90,21 +92,54 @@
   window.smpOpenChat = openChat;
   $('smp-chat-fab').addEventListener('click', openChat);
   $('smp-chat-close').addEventListener('click', function(){ box.classList.remove('open'); document.body.classList.remove('smp-full'); });
+  function ask(text, imgs){
+    busy=true; send.disabled=true;
+    var typing=add(t('Escribiendo…','Typing…'),'bot','typing');
+    fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:history,chatId:chatId,lang:ES?'es':'en',images:imgs||[]})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        var reply=(d&&d.reply)||t('Perdón, hubo un problema. Escríbenos por WhatsApp al +52 664 219 0802.','Sorry, something went wrong. Message us on WhatsApp at +52 664 219 0802.');
+        typing.remove(); add(reply,'bot',null,d&&d.image); history.push({role:'assistant',content:reply}); persist();
+        if(d&&d.event&&window.fbq){ try{ var pr={}; if(d.event.value){ pr.value=d.event.value; pr.currency=d.event.currency||'USD'; } fbq('track',d.event.name,pr,{eventID:d.event.id}); }catch(e){} }
+      })
+      .catch(function(){ typing.remove(); add(t('Sin conexión. Intenta de nuevo en un momento.','Connection problem. Please try again in a moment.'),'bot'); })
+      .then(function(){ busy=false; send.disabled=false; });
+  }
   form.addEventListener('submit', function(e){
     e.preventDefault();
     var text=input.value.trim(); if(!text||busy) return;
     input.value=''; add(text,'me'); history.push({role:'user',content:text}); persist();
+    ask(text); input.focus();
+  });
+  function shrink(file,cb){
+    var img=new Image();
+    img.onload=function(){ var max=1280,w=img.width,h=img.height,k=Math.min(1,max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(img.src); cb(c.toDataURL('image/jpeg',0.82)); };
+    img.onerror=function(){ cb(null); };
+    img.src=URL.createObjectURL(file);
+  }
+  $('smp-clip').addEventListener('click', function(){ if(!busy) $('smp-file').click(); });
+  $('smp-file').addEventListener('change', function(e){
+    var files=[].slice.call(e.target.files||[],0,8); e.target.value=''; if(!files.length||busy) return;
     busy=true; send.disabled=true;
-    var typing=add(t('Escribiendo…','Typing…'),'bot','typing');
-    fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:history,chatId:chatId,lang:ES?'es':'en'})})
-      .then(function(r){return r.json();})
-      .then(function(d){
-        var reply=(d&&d.reply)||t('Perdón, hubo un problema. Usa el botón azul para dejarnos tu número y te llamamos.','Sorry, something went wrong. Use the blue button to leave your number and we\'ll call you.');
-        typing.remove(); add(reply,'bot'); history.push({role:'assistant',content:reply}); persist();
-        if(d&&d.event&&window.fbq){ try{ fbq('track',d.event.name,{},{eventID:d.event.id}); }catch(e){} }
-      })
-      .catch(function(){ typing.remove(); add(t('Sin conexión. Intenta de nuevo en un momento.','Connection problem. Please try again in a moment.'),'bot'); })
-      .then(function(){ busy=false; send.disabled=false; input.focus(); });
+    var ids=[], left=files.length, note=add(t('Subiendo fotos…','Uploading photos…'),'bot','typing');
+    files.forEach(function(f){
+      shrink(f,function(data){
+        if(!data){ if(--left===0) done(); return; }
+        add('', 'me', null, data);
+        fetch('/api/upload',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chatId:chatId,data:data})})
+          .then(function(r){return r.json();}).then(function(d){ if(d&&d.id) ids.push(d.id); }).catch(function(){})
+          .then(function(){ if(--left===0) done(); });
+      });
+    });
+    function done(){
+      note.remove(); busy=false; send.disabled=false;
+      if(!ids.length){ add(t('No se pudieron subir las fotos. Intenta de nuevo.','Could not upload the photos. Please try again.'),'bot'); return; }
+      var txt=input.value.trim(); input.value='';
+      var label=(txt?txt+' ':'')+'📷 '+(ids.length>1?ids.length+' ':'')+t(ids.length>1?'fotos':'foto',ids.length>1?'photos':'photo');
+      if(txt) add(txt,'me');
+      history.push({role:'user',content:label}); persist();
+      ask(label, ids);
+    }
   });
 
   /* ---- Llamada (Retell) y "te llamamos" ---- */

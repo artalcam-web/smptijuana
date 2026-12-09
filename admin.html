@@ -43,6 +43,8 @@
   .small{font-size:.85rem;color:var(--gray);}
   .linkbox{width:100%;padding:8px;border:1px solid #d9dfe7;border-radius:8px;font-size:.8rem;}
   .xbtn{background:#fff;border:1px solid #c62828;color:#c62828;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-size:.8rem;}
+  .okbtn{background:#2e7d32;border:1px solid #2e7d32;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-size:.8rem;}
+  .seebtn,.chatbtn{background:#fff;border:1px solid #1e88e5;color:#1e88e5;border-radius:8px;padding:3px 9px;cursor:pointer;font:inherit;font-size:.78rem;margin-top:6px;}
 </style>
 </head>
 <body>
@@ -110,25 +112,54 @@
       var up=agenda.appts.filter(function(a){return a.date>=today;});
       if(!up.length) h+='<p class="empty">No hay citas próximas.</p>';
       up.forEach(function(a){
-        h+='<div class="item" style="cursor:default"><div class="top"><span><b>'+esc(a.date)+' '+esc(a.time)+'</b><span class="tag">'+esc(a.source||'')+'</span>'+(a.lang?'<span class="tag">'+esc(a.lang.toUpperCase())+'</span>':'')+'</span><button class="xbtn" data-k="'+esc(a.key)+'">Cancelar</button></div><div class="prev"><b>'+esc(a.name)+'</b> — <a href="tel:'+esc(a.phone)+'">'+esc(a.phone)+'</a><br><span class="small">'+esc(a.service||'')+'</span></div></div>';
+        var pend=a.status==='pending';
+        h+='<div class="item" style="cursor:default"><div class="top"><span><b>'+esc(a.date)+' '+esc(a.time)+'</b> <span class="small">('+Math.round((a.dur||180)/60)+' h)</span>'+(pend?'<span class="tag" style="background:#fff3cd;color:#8a6100;">⏳ Falta anticipo</span>':'<span class="tag" style="background:#d4edda;color:#155724;">✅ Confirmada</span>')+'<span class="tag">'+esc(a.source||'')+'</span>'+(a.lang?'<span class="tag">'+esc(a.lang.toUpperCase())+'</span>':'')+'</span><span>'+(pend?'<button class="okbtn" data-k="'+esc(a.key)+'">Confirmar anticipo</button> ':'')+'<button class="xbtn" data-k="'+esc(a.key)+'">Cancelar</button></span></div><div class="prev"><b>'+esc(a.name)+'</b> — <a href="tel:'+esc(a.phone)+'">'+esc(a.phone)+'</a><br><span class="small">'+esc(a.service||'')+'</span>'+(pend&&a.holdUntil?'<br><span class="small">Se libera: '+fmt(a.holdUntil)+'</span>':'')+'<br><button class="seebtn" data-k="'+esc(a.key)+'">Ver fotos y comprobante ('+(a.nPhotos||0)+(a.receipt?' + comprobante':'')+')</button>'+(a.chatId?' <button class="chatbtn" data-c="'+esc(a.chatId)+'">Ver chat</button>':'')+'</div></div>';
       });
       view.innerHTML=h+'</div>';
       [].forEach.call(view.querySelectorAll('.xbtn'),function(b){ b.addEventListener('click',function(){ if(confirm('¿Cancelar esta cita? El horario vuelve a quedar libre.')) loadAgenda({cancel:b.getAttribute('data-k')}); }); });
+      [].forEach.call(view.querySelectorAll('.okbtn'),function(b){ b.addEventListener('click',function(){ if(confirm('¿Marcar el anticipo como recibido y confirmar la cita?')) loadAgenda({confirm:b.getAttribute('data-k')}); }); });
+      [].forEach.call(view.querySelectorAll('.chatbtn'),function(b){ b.addEventListener('click',function(){ openChat(b.getAttribute('data-c')); }); });
+      [].forEach.call(view.querySelectorAll('.seebtn'),function(b){ b.addEventListener('click',function(){ showAppt(b.getAttribute('data-k')); }); });
       return;
     }
     var st=agenda.settings, h='<div class="card"><h3>Días y horas para citas</h3><p class="small" style="margin-bottom:8px;">Deja un día vacío para no dar citas ese día.</p>';
     for(var d=1;d<=7;d++){ var i=d%7, r=(st.week[i]||[])[0]||['','']; h+='<div class="day"><b>'+DAYS[i]+'</b><input type="time" step="900" data-d="'+i+'" data-p="0" value="'+esc(r[0])+'"> a <input type="time" step="900" data-d="'+i+'" data-p="1" value="'+esc(r[1])+'"></div>'; }
-    h+='<div class="row" style="margin-top:10px;">Duración de cada cita: <input id="h-slot" type="number" min="15" step="15" value="'+st.slotMinutes+'"> min</div>';
+    h+='<div class="row" style="margin-top:10px;">Cada procedimiento aparta <input id="h-dur" type="number" min="15" step="15" value="'+st.durationMinutes+'"> min · puede empezar cada <input id="h-slot" type="number" min="15" step="15" value="'+st.slotMinutes+'"> min</div>';
     h+='<div class="row">Dar citas con <input id="h-notice" type="number" min="0" value="'+st.minNoticeHours+'"> horas de anticipación, hasta <input id="h-ahead" type="number" min="1" value="'+st.daysAhead+'"> días adelante</div>';
+    h+='<div class="row">El horario se aparta <input id="h-hold" type="number" min="1" value="'+st.holdHours+'"> horas esperando el anticipo</div>';
     h+='<div class="row" style="flex-direction:column;align-items:stretch;">Días sin citas (vacaciones, festivos), uno por línea AAAA-MM-DD:<textarea id="h-blocked" rows="3" class="linkbox">'+esc((st.blocked||[]).join('\n'))+'</textarea></div>';
     h+='<button class="btn" id="h-save" style="margin-top:10px;">Guardar horario</button><p class="small" style="margin-top:8px;">Horarios libres ahora: '+agenda.freeCount+'</p></div>';
-    h+='<div class="card"><h3>Google Calendar</h3><p class="small">Copia esta dirección. En Google Calendar (computadora): Otros calendarios → + → Desde URL → pégala. Las citas aparecerán solas (Google tarda unas horas en refrescar).</p><input class="linkbox" readonly value="'+esc(agenda.calendarUrl)+'" onclick="this.select()"></div>';
+    h+='<div class="card"><h3>Anticipo</h3><div class="row">Monto: <input id="d-amt" type="text" style="width:90px" value="'+esc(st.depositAmount)+'"> <select id="d-cur"><option'+(st.depositCurrency==='USD'?' selected':'')+'>USD</option><option'+(st.depositCurrency==='MXN'?' selected':'')+'>MXN</option></select></div>';
+    h+='<div class="row" style="flex-direction:column;align-items:stretch;">Datos para pagar (los ve el paciente al apartar):<textarea id="d-info" rows="5" class="linkbox">'+esc(st.depositInfo||'')+'</textarea></div>';
+    h+='<button class="btn" id="d-save">Guardar anticipo</button>';
+    h+='<p class="small" style="margin-top:12px;">Imágenes con los datos de pago (se le muestran al paciente al apartar):</p><div style="display:flex;flex-wrap:wrap;gap:10px;">';
+    (st.depositImages||[]).forEach(function(u){ h+='<div><img src="'+esc(u)+'" style="width:160px;border-radius:8px;display:block;"><button class="xbtn dimg" data-u="'+esc(u)+'" style="margin-top:4px;">Quitar</button></div>'; });
+    h+='</div><p class="small" style="margin-top:8px;">Agregar otra imagen (otro método de pago):</p><input type="file" id="d-file" accept="image/*"></div>';
+    h+='<div class="card"><h3>Google Calendar</h3><p class="small">Copia esta dirección. En Google Calendar (computadora): Otros calendarios → + → Desde URL → pégala. Las citas aparecerán solas (Google tarda unas horas en refrescar). Las que esperan anticipo salen como "[Apartado, falta anticipo]".</p><input class="linkbox" readonly value="'+esc(agenda.calendarUrl)+'" onclick="this.select()"></div>';
     view.innerHTML=h;
     document.getElementById('h-save').addEventListener('click',function(){
       var week={}; for(var i=0;i<7;i++) week[i]=[];
       [].forEach.call(view.querySelectorAll('input[data-d]'),function(el){ var d=+el.getAttribute('data-d'),p=+el.getAttribute('data-p'); week[d][0]=week[d][0]||['','']; week[d][0][p]=el.value; });
       for(var j=0;j<7;j++){ if(!week[j][0]||!week[j][0][0]||!week[j][0][1]) week[j]=[]; }
-      loadAgenda({save:{week:week,slotMinutes:document.getElementById('h-slot').value,minNoticeHours:document.getElementById('h-notice').value,daysAhead:document.getElementById('h-ahead').value,blocked:document.getElementById('h-blocked').value.split(/\s+/).filter(Boolean)}});
+      loadAgenda({save:{week:week,durationMinutes:document.getElementById('h-dur').value,slotMinutes:document.getElementById('h-slot').value,holdHours:document.getElementById('h-hold').value,minNoticeHours:document.getElementById('h-notice').value,daysAhead:document.getElementById('h-ahead').value,blocked:document.getElementById('h-blocked').value.split(/\s+/).filter(Boolean)}});
+    });
+    document.getElementById('d-save').addEventListener('click',function(){ loadAgenda({save:{depositAmount:document.getElementById('d-amt').value,depositCurrency:document.getElementById('d-cur').value,depositInfo:document.getElementById('d-info').value}}); });
+    [].forEach.call(view.querySelectorAll('.dimg'),function(b){ b.addEventListener('click',function(){ if(confirm('¿Quitar esta imagen?')) loadAgenda({removeDepositImage:b.getAttribute('data-u')}); }); });
+    document.getElementById('d-file').addEventListener('change',function(e){ var f=e.target.files[0]; if(!f) return; shrink(f,1600,function(d){ loadAgenda({addDepositImage:d}); }); });
+  }
+  function shrink(file,max,cb){ var img=new Image(); img.onload=function(){ var w=img.width,h=img.height,k=Math.min(1,max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); cb(c.toDataURL('image/jpeg',0.85)); URL.revokeObjectURL(img.src); }; img.src=URL.createObjectURL(file); }
+  function loadImg(el,key){ if(!el) return; api({img:key}).then(function(r){ if(r.j.data){ el.src=r.j.data; el.style.cursor='zoom-in'; el.onclick=function(){ var w=window.open(); if(w){ w.document.write('<img src="'+r.j.data+'" style="max-width:100%">'); } }; } }); }
+  function showAppt(key){
+    view.innerHTML='<p class="empty">Cargando…</p>';
+    api({agenda:true,appt:key}).then(function(r){
+      var a=r.j.appt; if(!a){ view.innerHTML='<p class="empty">No se encontró.</p>'; return; }
+      var h='<div class="conv"><button class="back">← Volver</button><h3 style="margin:8px 0;">'+esc(a.name)+' · '+esc(a.date)+' '+esc(a.time)+'</h3><p class="small">'+esc(a.service||'')+'</p>';
+      h+='<h4 style="margin-top:12px;">Comprobante</h4>'+(a.receipt?'<img class="ph" data-i="'+esc(a.chatId+':'+a.receipt)+'" style="max-width:100%;border-radius:8px;">':'<p class="small">Todavía no lo manda.</p>');
+      h+='<h4 style="margin-top:12px;">Fotos ('+(a.photos||[]).length+')</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">';
+      (a.photos||[]).forEach(function(p){ h+='<img class="ph" data-i="'+esc(a.chatId+':'+p)+'" style="width:160px;height:160px;object-fit:cover;border-radius:8px;background:#eee;">'; });
+      view.innerHTML=h+'</div></div>';
+      [].forEach.call(view.querySelectorAll('img.ph'),function(el){ loadImg(el,el.getAttribute('data-i')); });
+      view.querySelector('.back').addEventListener('click',renderAgenda); window.scrollTo(0,0);
     });
   }
   var voice=null;
@@ -161,8 +192,9 @@
     api({chatId:id}).then(function(r){
       var c=r.j.chat; if(!c){ view.innerHTML='<p class="empty">No se encontró.</p>'; return; }
       var html='<div class="conv"><button class="back">← Volver</button><p style="font-size:.85rem;color:var(--gray);margin-bottom:8px;">Inició: '+fmt(c.started)+(c.city?' · '+esc(c.city):'')+'</p>';
-      c.messages.forEach(function(m){ html+='<div class="msg '+(m.role==='user'?'user':'assistant')+'">'+esc(m.content)+'<small>'+(m.role==='user'?'Cliente':'Asistente')+' · '+fmt(m.at)+'</small></div>'; });
+      c.messages.forEach(function(m){ var im=''; (m.images||[]).forEach(function(i){ im+='<img class="ph" data-i="'+esc(c.id+':'+i)+'" style="width:120px;height:120px;object-fit:cover;border-radius:8px;margin:4px 4px 0 0;background:#eee;">'; }); html+='<div class="msg '+(m.role==='user'?'user':'assistant')+'">'+esc(m.content)+(im?'<div>'+im+'</div>':'')+'<small>'+(m.role==='user'?'Cliente':'Asistente')+' · '+fmt(m.at)+'</small></div>'; });
       view.innerHTML=html+'</div>';
+      [].forEach.call(view.querySelectorAll('img.ph'),function(el){ loadImg(el,el.getAttribute('data-i')); });
       view.querySelector('.back').addEventListener('click',render);
       window.scrollTo(0,0);
     });
