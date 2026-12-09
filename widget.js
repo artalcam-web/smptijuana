@@ -164,25 +164,74 @@
   function say(txt, ms){ toast.textContent=txt; toast.style.display=txt?'':'none'; if(ms) setTimeout(function(){ if(toast.textContent===txt) toast.style.display='none'; }, ms); }
   function setLive(on){ calling=on; fab.innerHTML=on?hangIcon:phoneIcon; fab.style.background=on?'#e53935':''; fab.setAttribute('aria-label', on?'Hang up':'Call'); }
   function endCall(msg){ if(vcall){ try{vcall.end();}catch(e){} } vcall=null; setLive(false); say(msg||'', 4000); }
+  /* Sonido de teléfono: timbre mexicano (425 Hz) y filtro de auricular (300–3400 Hz) */
+  var actx=null, ringing=false, ringTimer=null, fxNodes=[];
+  function ac(){ if(!actx){ var C=window.AudioContext||window.webkitAudioContext; if(C) actx=new C(); } if(actx&&actx.state==='suspended') actx.resume(); return actx; }
+  function ringOnce(){
+    var c=ac(); if(!c) return;
+    var o=c.createOscillator(), g=c.createGain(), now=c.currentTime;
+    o.frequency.value=425; o.type='sine'; o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.18,now+0.03);
+    g.gain.setValueAtTime(0.18,now+1.1); g.gain.linearRampToValueAtTime(0,now+1.15);
+    o.start(now); o.stop(now+1.2);
+  }
+  function click(){ var c=ac(); if(!c) return; var n=c.createBufferSource(), b=c.createBuffer(1,c.sampleRate*0.04,c.sampleRate), d=b.getChannelData(0); for(var i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length)*0.5; n.buffer=b; n.connect(c.destination); n.start(); }
+  function startRing(){ ringing=true; ringOnce(); ringTimer=setInterval(function(){ if(ringing) ringOnce(); }, 3200); }
+  function stopRing(){ ringing=false; clearInterval(ringTimer); }
+  // Pasa el audio de la asistente por un filtro de línea telefónica.
+  var srcDesc=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'srcObject');
+  if(srcDesc&&srcDesc.set){
+    Object.defineProperty(HTMLMediaElement.prototype,'srcObject',{configurable:true,enumerable:srcDesc.enumerable,
+      get:function(){ return srcDesc.get.call(this); },
+      set:function(v){ srcDesc.set.call(this,v); try{ if(calling&&v&&v.getAudioTracks&&v.getAudioTracks().length) phoneFx(this,v); }catch(e){} }});
+  }
+  function phoneFx(el, stream){
+    var c=ac(); if(!c) return;
+    var src=c.createMediaStreamSource(stream);
+    var hp=c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=320; hp.Q.value=0.8;
+    var lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=3300; lp.Q.value=0.9;
+    var pk=c.createBiquadFilter(); pk.type='peaking'; pk.frequency.value=1500; pk.gain.value=4; pk.Q.value=1;
+    var comp=c.createDynamicsCompressor(); comp.threshold.value=-24; comp.ratio.value=4;
+    var g=c.createGain(); g.gain.value=1.4;
+    src.connect(hp); hp.connect(lp); lp.connect(pk); pk.connect(comp); comp.connect(g); g.connect(c.destination);
+    fxNodes.push(src,g);
+    // El elemento sigue reproduciendo (necesario para WebRTC) pero en silencio; si el filtro no arranca, se deja el audio normal.
+    setTimeout(function(){ if(c.state==='running'){ el.muted=true; } else { try{ g.disconnect(); }catch(e){} } }, 150);
+  }
+  function clearFx(){ fxNodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} }); fxNodes=[]; }
+
   fab.addEventListener('click', function(){
-    if(calling){ endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); return; }
-    track('call'); setLive(true); say(t('Conectando…','Connecting…'));
-    import('https://cdn.jsdelivr.net/npm/retell-client-js-sdk@3.0.4/+esm').then(function(m){
+    if(calling){ stopRing(); clearFx(); endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); return; }
+    track('call'); setLive(true); ac(); say(t('Llamando…','Calling…'));
+    var sdk=import('https://cdn.jsdelivr.net/npm/retell-client-js-sdk@3.0.4/+esm');
+    var mic=(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?navigator.mediaDevices.getUserMedia({audio:true}):Promise.resolve(null);
+    mic.then(function(st){
+      if(st) st.getTracks().forEach(function(x){ x.stop(); });
       if(!calling) return;
-      var client=new m.RetellClient({key:'proxy',fetch:function(url,init){
-        var u=String(url);
-        if(u.indexOf('/v3/create-web-call')>-1){
-          var b={}; try{b=JSON.parse(init.body||'{}');}catch(e){}
-          b.lang=lang; init=Object.assign({},init,{body:JSON.stringify(b)});
-          return fetch('/api/voice/create-web-call',init);
-        }
-        return fetch(url,init);
-      }});
-      vcall=client.createWebCall({agent_id:'site',hooks:{
-        onStatus:function(st){ if(st==='live') say(t('En llamada · toca el botón rojo para colgar','On the call · tap the red button to hang up')); },
-        onEnd:function(){ endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); },
-        onError:function(){ endCall(t('No se pudo conectar. Revisa el permiso del micrófono o usa el chat.','Could not connect. Check microphone permission or use the chat.')); }
-      }});
-    }).catch(function(){ endCall(t('No se pudo iniciar la llamada. Usa el chat.','Could not start the call. Please use the chat.')); });
+      startRing();
+      var started=Date.now();
+      // Conectar después del primer timbre; la asistente contesta al terminar el segundo o tercero.
+      setTimeout(function(){
+        if(!calling) return;
+        sdk.then(function(m){
+          if(!calling) return;
+          var client=new m.RetellClient({key:'proxy',fetch:function(url,init){
+            var u=String(url);
+            if(u.indexOf('/v3/create-web-call')>-1){
+              var b={}; try{b=JSON.parse(init.body||'{}');}catch(e){}
+              b.lang=lang; init=Object.assign({},init,{body:JSON.stringify(b)});
+              return fetch('/api/voice/create-web-call',init);
+            }
+            return fetch(url,init);
+          }});
+          vcall=client.createWebCall({agent_id:'site',hooks:{
+            onStatus:function(st){ if(st==='live'){ var wait=0; setTimeout(function(){ stopRing(); click(); say(t('En llamada · toca el botón rojo para colgar','On the call · tap the red button to hang up')); }, wait); } },
+            onEnd:function(){ stopRing(); clearFx(); endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); },
+            onError:function(){ stopRing(); clearFx(); endCall(t('No se pudo conectar. Intenta de nuevo o usa el chat.','Could not connect. Try again or use the chat.')); }
+          }});
+        }).catch(function(){ stopRing(); endCall(t('No se pudo iniciar la llamada. Usa el chat.','Could not start the call. Please use the chat.')); });
+      }, 2600);
+    }).catch(function(){ endCall(t('Necesitamos permiso del micrófono para la llamada.','We need microphone permission for the call.')); });
   });
+
 })();
