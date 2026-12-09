@@ -101,6 +101,7 @@
       .then(function(d){
         var reply=(d&&d.reply)||t('Perdón, hubo un problema. Usa el botón azul para dejarnos tu número y te llamamos.','Sorry, something went wrong. Use the blue button to leave your number and we\'ll call you.');
         typing.remove(); add(reply,'bot'); history.push({role:'assistant',content:reply}); persist();
+        if(d&&d.event&&window.fbq){ try{ fbq('track',d.event.name,{},{eventID:d.event.id}); }catch(e){} }
       })
       .catch(function(){ typing.remove(); add(t('Sin conexión. Intenta de nuevo en un momento.','Connection problem. Please try again in a moment.'),'bot'); })
       .then(function(){ busy=false; send.disabled=false; input.focus(); });
@@ -111,7 +112,7 @@
   function pick(l){ lang=l; [].forEach.call(cbox.querySelectorAll('.smp-lang button'),function(b){ b.classList.toggle('sel', b.getAttribute('data-l')===l); }); }
   pick(lang);
   [].forEach.call(cbox.querySelectorAll('.smp-lang button'),function(b){ b.addEventListener('click',function(){ pick(b.getAttribute('data-l')); }); });
-  $('smp-call-fab').addEventListener('click', function(){ cbox.classList.toggle('open'); });
+  $('smp-call-fab').addEventListener('click', function(){ cbox.classList.toggle('open'); if(cbox.classList.contains('open')&&window.fbq){ try{ fbq('track','Contact',{method:'call'}); }catch(e){} } });
   $('smp-call-close').addEventListener('click', function(){ cbox.classList.remove('open'); });
   var vcall=null, vstart=$('smp-vstart'), vend=$('smp-vend'), vst=$('smp-vst');
   function vreset(){ vcall=null; vstart.style.display=''; vend.style.display='none'; vstart.disabled=false; }
@@ -138,12 +139,13 @@
   $('smp-call-form').addEventListener('submit', function(e){
     e.preventDefault(); if(sent) return;
     var b=$('smp-csend'), msg=$('smp-cmsg');
-    var data={lang:lang,name:$('smp-name').value.trim(),phone:$('smp-phone').value.trim(),when:$('smp-when').value};
+    var leadId='lead-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    var data={eventId:leadId,lang:lang,name:$('smp-name').value.trim(),phone:$('smp-phone').value.trim(),when:$('smp-when').value};
     if((data.phone.match(/\d/g)||[]).length<10){ msg.textContent=t('Escribe un teléfono válido (10 dígitos).','Please enter a valid phone (10 digits).'); return; }
     b.disabled=true; msg.textContent='';
     fetch('/api/callback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})
       .then(function(r){return r.json();})
-      .then(function(d){ if(d&&d.ok){ sent=true; msg.textContent=lang==='es'?'¡Listo! Te llamamos muy pronto.':'Done! We\'ll call you back shortly.'; if(window.fbq) try{fbq('track','Lead');}catch(e){} } else { b.disabled=false; msg.textContent=t('No se pudo enviar. Intenta de nuevo.','Could not send. Please try again.'); } })
+      .then(function(d){ if(d&&d.ok){ sent=true; msg.textContent=lang==='es'?'¡Listo! Te llamamos muy pronto.':'Done! We\'ll call you back shortly.'; if(window.fbq) try{fbq('track','Lead',{},{eventID:leadId});}catch(e){} } else { b.disabled=false; msg.textContent=t('No se pudo enviar. Intenta de nuevo.','Could not send. Please try again.'); } })
       .catch(function(){ b.disabled=false; msg.textContent=t('Sin conexión. Intenta de nuevo.','Connection problem. Please try again.'); });
   });
 })();

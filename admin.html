@@ -33,6 +33,16 @@
   .msg.assistant{background:#fff;border:1px solid #f1e4e7;border-bottom-left-radius:4px;}
   .msg small{display:block;opacity:.7;font-size:.7rem;margin-top:3px;}
   .wrap{max-width:760px;margin:0 auto;}
+  .card{background:#fff;border:1px solid #e6e9ef;border-radius:12px;padding:14px;margin:0 16px 12px;}
+  .card h3{font-size:1rem;margin-bottom:10px;}
+  .day{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap;}
+  .day b{width:90px;}
+  .day input[type=time]{padding:6px;border:1px solid #d9dfe7;border-radius:8px;font:inherit;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0;}
+  .row input{padding:6px 8px;border:1px solid #d9dfe7;border-radius:8px;font:inherit;width:90px;}
+  .small{font-size:.85rem;color:var(--gray);}
+  .linkbox{width:100%;padding:8px;border:1px solid #d9dfe7;border-radius:8px;font-size:.8rem;}
+  .xbtn{background:#fff;border:1px solid #c62828;color:#c62828;border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-size:.8rem;}
 </style>
 </head>
 <body>
@@ -43,9 +53,10 @@
   <p class="err" id="err"></p>
 </div>
 <div id="app" style="display:none;">
-  <header><h1>Conversaciones</h1><div><button id="refresh">Actualizar</button> <button id="logout">Salir</button></div></header>
+  <header><h1>Panel SMP Tijuana</h1><div><button id="refresh">Actualizar</button> <button id="logout">Salir</button></div></header>
   <div class="wrap">
     <div class="tabs"><button id="t-chats" class="sel">Chats</button><button id="t-voice">Llamadas</button><button id="t-calls">Pedir llamada</button></div>
+    <div class="tabs" style="padding-top:0;"><button id="t-appts">Citas</button><button id="t-hours">Horario</button></div>
     <div id="view"></div>
   </div>
 </div>
@@ -70,12 +81,15 @@
     document.getElementById('t-chats').classList.toggle('sel',tab==='chats');
     document.getElementById('t-calls').classList.toggle('sel',tab==='calls');
     document.getElementById('t-voice').classList.toggle('sel',tab==='voice');
+    document.getElementById('t-appts').classList.toggle('sel',tab==='appts');
+    document.getElementById('t-hours').classList.toggle('sel',tab==='hours');
     if(tab==='voice'){ renderVoice(); return; }
+    if(tab==='appts'||tab==='hours'){ renderAgenda(); return; }
     var html='<div class="list">';
     if(tab==='chats'){
       if(!data.chats.length) html+='<p class="empty">Todavía no hay conversaciones.</p>';
       data.chats.forEach(function(c){
-        html+='<div class="item" data-id="'+esc(c.id)+'"><div class="top"><span>'+fmt(c.updated)+(c.lang?'<span class="tag">'+esc(c.lang.toUpperCase())+'</span>':'')+(c.phone?'<span class="tag">📞 '+esc(c.phone)+'</span>':'')+'</span><span>'+esc(Math.round((c.n||0)/2))+' msj</span></div><div class="prev">'+esc(c.preview||'')+'</div></div>';
+        html+='<div class="item" data-id="'+esc(c.id)+'"><div class="top"><span>'+fmt(c.updated)+(c.lang?'<span class="tag">'+esc(c.lang.toUpperCase())+'</span>':'')+(c.phone?'<span class="tag">📞 '+esc(c.phone)+'</span>':'')+(c.appt?'<span class="tag">📅 '+esc(c.appt)+'</span>':'')+'</span><span>'+esc(Math.round((c.n||0)/2))+' msj</span></div><div class="prev">'+esc(c.preview||'')+'</div></div>';
       });
     } else {
       if(!data.callbacks.length) html+='<p class="empty">Nadie ha pedido llamada todavía.</p>';
@@ -85,6 +99,37 @@
     }
     view.innerHTML=html+'</div>';
     [].forEach.call(view.querySelectorAll('.item[data-id]'),function(el){ el.addEventListener('click',function(){ openChat(el.getAttribute('data-id')); }); });
+  }
+  var agenda=null, DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  function loadAgenda(body){ view.innerHTML='<p class="empty">Cargando…</p>'; body=body||{}; body.agenda=true; return api(body).then(function(r){ agenda=r.j; renderAgenda(); }); }
+  function renderAgenda(){
+    if(!agenda){ loadAgenda(); return; }
+    if(tab==='appts'){
+      var h='<div class="list">';
+      var today=new Date().toISOString().slice(0,10);
+      var up=agenda.appts.filter(function(a){return a.date>=today;});
+      if(!up.length) h+='<p class="empty">No hay citas próximas.</p>';
+      up.forEach(function(a){
+        h+='<div class="item" style="cursor:default"><div class="top"><span><b>'+esc(a.date)+' '+esc(a.time)+'</b><span class="tag">'+esc(a.source||'')+'</span>'+(a.lang?'<span class="tag">'+esc(a.lang.toUpperCase())+'</span>':'')+'</span><button class="xbtn" data-k="'+esc(a.key)+'">Cancelar</button></div><div class="prev"><b>'+esc(a.name)+'</b> — <a href="tel:'+esc(a.phone)+'">'+esc(a.phone)+'</a><br><span class="small">'+esc(a.service||'')+'</span></div></div>';
+      });
+      view.innerHTML=h+'</div>';
+      [].forEach.call(view.querySelectorAll('.xbtn'),function(b){ b.addEventListener('click',function(){ if(confirm('¿Cancelar esta cita? El horario vuelve a quedar libre.')) loadAgenda({cancel:b.getAttribute('data-k')}); }); });
+      return;
+    }
+    var st=agenda.settings, h='<div class="card"><h3>Días y horas para citas</h3><p class="small" style="margin-bottom:8px;">Deja un día vacío para no dar citas ese día.</p>';
+    for(var d=1;d<=7;d++){ var i=d%7, r=(st.week[i]||[])[0]||['','']; h+='<div class="day"><b>'+DAYS[i]+'</b><input type="time" step="900" data-d="'+i+'" data-p="0" value="'+esc(r[0])+'"> a <input type="time" step="900" data-d="'+i+'" data-p="1" value="'+esc(r[1])+'"></div>'; }
+    h+='<div class="row" style="margin-top:10px;">Duración de cada cita: <input id="h-slot" type="number" min="15" step="15" value="'+st.slotMinutes+'"> min</div>';
+    h+='<div class="row">Dar citas con <input id="h-notice" type="number" min="0" value="'+st.minNoticeHours+'"> horas de anticipación, hasta <input id="h-ahead" type="number" min="1" value="'+st.daysAhead+'"> días adelante</div>';
+    h+='<div class="row" style="flex-direction:column;align-items:stretch;">Días sin citas (vacaciones, festivos), uno por línea AAAA-MM-DD:<textarea id="h-blocked" rows="3" class="linkbox">'+esc((st.blocked||[]).join('\n'))+'</textarea></div>';
+    h+='<button class="btn" id="h-save" style="margin-top:10px;">Guardar horario</button><p class="small" style="margin-top:8px;">Horarios libres ahora: '+agenda.freeCount+'</p></div>';
+    h+='<div class="card"><h3>Google Calendar</h3><p class="small">Copia esta dirección. En Google Calendar (computadora): Otros calendarios → + → Desde URL → pégala. Las citas aparecerán solas (Google tarda unas horas en refrescar).</p><input class="linkbox" readonly value="'+esc(agenda.calendarUrl)+'" onclick="this.select()"></div>';
+    view.innerHTML=h;
+    document.getElementById('h-save').addEventListener('click',function(){
+      var week={}; for(var i=0;i<7;i++) week[i]=[];
+      [].forEach.call(view.querySelectorAll('input[data-d]'),function(el){ var d=+el.getAttribute('data-d'),p=+el.getAttribute('data-p'); week[d][0]=week[d][0]||['','']; week[d][0][p]=el.value; });
+      for(var j=0;j<7;j++){ if(!week[j][0]||!week[j][0][0]||!week[j][0][1]) week[j]=[]; }
+      loadAgenda({save:{week:week,slotMinutes:document.getElementById('h-slot').value,minNoticeHours:document.getElementById('h-notice').value,daysAhead:document.getElementById('h-ahead').value,blocked:document.getElementById('h-blocked').value.split(/\s+/).filter(Boolean)}});
+    });
   }
   var voice=null;
   function renderVoice(){
@@ -107,7 +152,7 @@
       if(c.summary) h+='<div class="msg assistant" style="max-width:100%;"><b>Resumen:</b> '+esc(c.summary)+'</div>';
       (c.transcript||'').split('\n').filter(Boolean).forEach(function(line){
         var isAgent=/^Agent:/i.test(line), txt=line.replace(/^(Agent|User):\s*/i,'');
-        h+='<div class="msg '+(isAgent?'assistant':'user')+'">'+esc(txt)+'<small>'+(isAgent?'Andrea':'Cliente')+'</small></div>';
+        h+='<div class="msg '+(isAgent?'assistant':'user')+'">'+esc(txt)+'<small>'+(isAgent?'Asistente':'Cliente')+'</small></div>';
       });
       view.innerHTML=h+'</div>'; view.querySelector('.back').addEventListener('click',renderVoice); window.scrollTo(0,0);
   })(); }
@@ -125,7 +170,9 @@
   function logout(msg){ pw=''; try{sessionStorage.removeItem('smp_admin');}catch(e){} document.getElementById('app').style.display='none'; document.getElementById('login').style.display=''; document.getElementById('err').textContent=msg||''; }
   document.getElementById('go').addEventListener('click',function(){ pw=document.getElementById('pw').value; document.getElementById('err').textContent=''; load(); });
   document.getElementById('pw').addEventListener('keydown',function(e){ if(e.key==='Enter') document.getElementById('go').click(); });
-  document.getElementById('refresh').addEventListener('click',function(){ voice=null; load(); });
+  document.getElementById('refresh').addEventListener('click',function(){ voice=null; agenda=null; load(); });
+  document.getElementById('t-appts').addEventListener('click',function(){ tab='appts'; render(); });
+  document.getElementById('t-hours').addEventListener('click',function(){ tab='hours'; render(); });
   document.getElementById('logout').addEventListener('click',function(){ logout(''); });
   document.getElementById('t-chats').addEventListener('click',function(){ tab='chats'; render(); });
   document.getElementById('t-calls').addEventListener('click',function(){ tab='calls'; render(); });

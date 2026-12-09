@@ -1,3 +1,4 @@
+import { metaEvent } from "../_lib/booking.js";
 // "Te llamamos": el cliente deja su número y avisamos por WhatsApp (CallMeBot).
 // Variables en Cloudflare Pages: NOTIFY_CLINIC_PHONE / NOTIFY_CLINIC_KEY y NOTIFY_OWNER_PHONE / NOTIFY_OWNER_KEY.
 const json = (d, s = 200) =>
@@ -19,7 +20,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const when = { asap: "lo antes posible", morning: "mañana", afternoon: "tarde", evening: "noche" }[b.when] || "lo antes posible";
   if (!name || (phone.match(/\d/g) || []).length < 10) return json({ ok: false }, 400);
 
-  const text = `📞 Pedir llamada – smptijuana.com\nIdioma: ${lang === "es" ? "Español" : "Inglés"}\nNombre: ${name}\nTeléfono: ${phone}\nHorario: ${when}`;
+  waitUntil(metaEvent(env, request, "Lead", { eventId: String(b.eventId || "").slice(0, 40) || undefined, phone, sourceUrl: request.headers.get("referer") || undefined }));
+  const text = `📞 Pide que le llamen – smptijuana.com\nIdioma: ${lang === "es" ? "Español" : "Inglés"}\nNombre: ${name}\nTeléfono: ${phone}\nHorario: ${when}`;
   waitUntil(Promise.all([
     send(env.NOTIFY_CLINIC_PHONE, env.NOTIFY_CLINIC_KEY, text),
     send(env.NOTIFY_OWNER_PHONE, env.NOTIFY_OWNER_KEY, text),

@@ -1,3 +1,4 @@
+import { getSettings, cleanSettings, listAppointments, cancelAppointment, freeSlots } from "../../_lib/booking.js";
 // Datos para el panel privado. Requiere la variable ADMIN_PASSWORD en Cloudflare.
 const json = (d, s = 200) =>
   new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -17,6 +18,22 @@ export async function onRequestPost({ request, env }) {
   if (!safeEqual(String(b.password || ""), env.ADMIN_PASSWORD)) {
     await new Promise((r) => setTimeout(r, 800));
     return json({ error: "wrong_password" }, 401);
+  }
+  if (b.agenda) {
+    let st = await getSettings(env);
+    if (b.save) {
+      st = cleanSettings(b.save, st);
+      await env.CHATS.put("settings:agenda", JSON.stringify(st));
+    }
+    if (b.cancel) await cancelAppointment(env, String(b.cancel));
+    const origin = new URL(request.url).origin;
+    const appts = await listAppointments(env);
+    const free = await freeSlots(env, st);
+    return json({
+      settings: { slotMinutes: st.slotMinutes, daysAhead: st.daysAhead, minNoticeHours: st.minNoticeHours, week: st.week, blocked: st.blocked },
+      calendarUrl: origin + "/api/calendar.ics?k=" + st.calToken,
+      appts, freeCount: free.length,
+    });
   }
   if (b.calls) {
     if (!env.RETELL_API_KEY) return json({ calls: [], error: "voice_not_configured" });
