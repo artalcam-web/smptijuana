@@ -71,6 +71,11 @@
   + '</div>';
   document.body.appendChild(wrap);
   function $(id){ return document.getElementById(id); }
+  /* Pixel de Meta (Contact) y conversión de Google Ads al abrir el chat o la llamada */
+  function track(method){
+    try { if (window.fbq) fbq('track','Contact',{method:method}); } catch(e){}
+    try { if (window.gtag) { gtag('event','conversion',{send_to:'AW-18258110551/YiQwCNey8MIcENfQkoJE',value:1.0,currency:'MXN'}); gtag('event', method+'_open'); } } catch(e){}
+  }
 
   /* ---- Chat ---- */
   var box=$('smp-chat'), msgsEl=$('smp-msgs'), form=$('smp-form'), input=$('smp-input'), send=$('smp-send'), history=[], busy=false, chatId=null;
@@ -87,9 +92,15 @@
             'Hi! I\'m the SMP Tijuana assistant. Tell me what you\'d like to improve (hairline, crown, baldness, thinning or a scar) and I\'ll help you book your procedure. 📎 You can send me photos here.'),'bot');
     }
     input.focus();
-    if (window.fbq) try { fbq('track','Contact',{method:'chat'}); } catch(e){}
+    track('chat');
   }
   window.smpOpenChat = openChat;
+  document.addEventListener('click', function(e){
+    var a=e.target.closest && e.target.closest('a[href="#chat"],a[href="#call"]');
+    if(!a) return; e.preventDefault();
+    if(a.getAttribute('href')==='#call'){ $('smp-call-fab').click(); } else { openChat(); }
+  });
+  if(location.hash==='#chat') setTimeout(openChat, 300);
   $('smp-chat-fab').addEventListener('click', openChat);
   $('smp-chat-close').addEventListener('click', function(){ box.classList.remove('open'); document.body.classList.remove('smp-full'); });
   function ask(text, imgs){
@@ -147,7 +158,7 @@
   function pick(l){ lang=l; [].forEach.call(cbox.querySelectorAll('.smp-lang button'),function(b){ b.classList.toggle('sel', b.getAttribute('data-l')===l); }); }
   pick(lang);
   [].forEach.call(cbox.querySelectorAll('.smp-lang button'),function(b){ b.addEventListener('click',function(){ pick(b.getAttribute('data-l')); }); });
-  $('smp-call-fab').addEventListener('click', function(){ cbox.classList.toggle('open'); if(cbox.classList.contains('open')&&window.fbq){ try{ fbq('track','Contact',{method:'call'}); }catch(e){} } });
+  $('smp-call-fab').addEventListener('click', function(){ cbox.classList.toggle('open'); if(cbox.classList.contains('open')) track('call'); });
   $('smp-call-close').addEventListener('click', function(){ cbox.classList.remove('open'); });
   var vcall=null, vstart=$('smp-vstart'), vend=$('smp-vend'), vst=$('smp-vst');
   function vreset(){ vcall=null; vstart.style.display=''; vend.style.display='none'; vstart.disabled=false; }
