@@ -52,8 +52,8 @@ Rules:
 - Do not talk about topics unrelated to SMP Tijuana.
 
 BOOKING COMMAND: when the client has chosen a time from AVAILABLE SLOTS and you have their name and phone, add at the very end of your reply one line exactly like:
-BOOK|YYYY-MM-DD|HH:MM|Full name|phone|recommended option and area
-Only one BOOK line, only after you have all the data, and only for a slot that appears in the list.
+BOOK|YYYY-MM-DD|weekday in English|HH:MM|Full name|phone|recommended option and area
+Copy the date and weekday exactly from the AVAILABLE SLOTS line of the day the client chose. Only one BOOK line, only after you have all the data, and only for a slot that appears in the list.
 
 HELP COMMAND: if the client asks something you cannot answer with the information above (a medical question, a special case, a complaint, or they ask for a person), tell them the team will contact them, ask for name and phone if missing, and add at the very end one line exactly like:
 HELP|name or -|phone or -|short summary of the question
@@ -124,6 +124,22 @@ function depositText(st, lang, appt) {
     `\n\nEn cuanto pagues, manda aquí la foto o captura del comprobante con el botón 📎 y tu fecha queda oficialmente tuya.`;
 }
 
+// Si el día de la semana no coincide con la fecha, usar la próxima fecha con ese día.
+const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+function fixDate(date, wd) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !wd) return date;
+  const want = WD.findIndex((d) => wd.toLowerCase().startsWith(d.slice(0, 3)));
+  if (want < 0) return date;
+  const d = new Date(date + "T12:00:00Z");
+  if (d.getUTCDay() === want) return date;
+  const today = new Date(localParts().date + "T12:00:00Z");
+  for (let i = 0; i < 14; i++) {
+    const x = new Date(today.getTime() + i * 864e5);
+    if (x.getUTCDay() === want) return x.toISOString().slice(0, 10);
+  }
+  return date;
+}
+
 export async function onRequestPost({ request, env, waitUntil }) {
   let body;
   try {
@@ -185,7 +201,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   try {
     const slots = await freeSlots(env, st);
     const now = localParts();
-    extra = `\n\nNOW in Tijuana: ${now.date} ${now.time}.\nAVAILABLE SLOTS for a 3-hour procedure (date: start times):\n` + (describeSlots(slots, 10) || "none – tell them the team will contact them to schedule (use HELP).");
+    extra = `\n\nNOW in Tijuana: ${WD[new Date(now.date + "T12:00:00Z").getUTCDay()]} ${now.date} ${now.time}.\nAVAILABLE SLOTS for a 3-hour procedure (date: start times):\n` + (describeSlots(slots, 10) || "none – tell them the team will contact them to schedule (use HELP).");
   } catch {}
   const prev = (rec && rec.photos) || [];
   if (prev.length) extra += `\n\nPHOTOS RECEIVED EARLIER (automatic analysis):\n` + prev.slice(-8).map((p, i) => `${i + 1}. ${p.desc || p.kind}`).join("\n");
@@ -211,7 +227,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
   for (const line of reply.split("\n")) {
     const t = line.trim().replace(/^[`*\s]+|[`*\s]+$/g, "");
     if (/^BOOK\|/i.test(t)) {
-      const [, date, time, name, phone, service] = t.split("|").map((x) => (x || "").trim());
+      const parts = t.split("|").map((x) => (x || "").trim());
+      let date, wd, time, name, phone, service;
+      if (/^\d{1,2}:\d{2}$/.test(parts[2])) [, date, time, name, phone, service] = parts; else [, date, wd, time, name, phone, service] = parts;
+      date = fixDate(date, wd);
       if (!booked && !(current && current.status === "confirmed") && /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{1,2}:\d{2}$/.test(time)) {
         const photos = prev.concat(headPhotos).map((p) => p.id);
         const r = await createAppointment(env, { date, time: time.padStart(5, "0"), name, phone, service, lang, source: "chat", chatId, photos });
@@ -239,7 +258,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (current && current.status === "pending" && current.id !== booked.id) {
       waitUntil(cancelAppointment(env, apptKey(current)));
     }
-    reply = (reply ? reply + "\n\n" : "") + depositText(st, lang, booked);
+    reply = depositText(st, lang, booked);
     if ((st.depositImages || []).length) image = st.depositImages;
     event = { name: "Schedule", id: "appt-" + booked.id };
     waitUntil(notifyWhatsApp(env, `🗓️ Nuevo apartado de procedimiento (falta anticipo) – SMP Tijuana\n${niceDate(booked.date, booked.time, "es")} (3 h)\nNombre: ${booked.name}\nTeléfono: ${booked.phone}\nServicio: ${booked.service}\nFotos: ${booked.photos.length}\nSe libera en ${st.holdHours} h si no manda comprobante.\nPanel: https://smptijuana.com/admin`, "request"));
