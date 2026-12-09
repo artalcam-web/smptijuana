@@ -173,6 +173,7 @@ export async function createAppointment(env, a) {
   const lockVal = id + (holdUntil ? "|" + holdUntil : "");
   await Promise.all(keys.map((k) => env.CHATS.put(k, lockVal, holdUntil ? { expirationTtl: Math.max(60, st.holdHours * 3600 + 120) } : {})));
   await env.CHATS.put(apptKey(rec), JSON.stringify(rec), { metadata: meta(rec) });
+  if (rec.chatId) await env.CHATS.put("chatappt:" + rec.chatId, apptKey(rec), { expirationTtl: 60 * 60 * 24 * 120 });
   return { ok: true, appt: rec };
 }
 
@@ -218,10 +219,13 @@ export async function cancelAppointment(env, key) {
   return true;
 }
 
-// Cita pendiente/confirmada más reciente de un chat.
+// Cita pendiente/confirmada más reciente de un chat (índice chatappt:<chatId>, lectura directa).
 export async function apptForChat(env, chatId) {
-  const all = await listAppointments(env);
-  return all.filter((a) => a.chatId === chatId).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0] || null;
+  if (!chatId) return null;
+  const key = await env.CHATS.get("chatappt:" + chatId);
+  if (!key) return null;
+  const rec = await getAppointment(env, key);
+  return rec && isActive(rec) ? { key, ...rec } : null;
 }
 
 // Avisos por WhatsApp (CallMeBot). Cada número necesita su apikey de CallMeBot.
