@@ -154,17 +154,21 @@
   });
 
   /* ---- Llamada (Retell) y "te llamamos" ---- */
-  var cbox=$('smp-call'), lang=ES?'es':'en', sent=false;
-  function pick(l){ lang=l; [].forEach.call(cbox.querySelectorAll('.smp-lang button'),function(b){ b.classList.toggle('sel', b.getAttribute('data-l')===l); }); }
-  pick(lang);
-  [].forEach.call(cbox.querySelectorAll('.smp-lang button'),function(b){ b.addEventListener('click',function(){ pick(b.getAttribute('data-l')); }); });
-  $('smp-call-fab').addEventListener('click', function(){ cbox.classList.toggle('open'); if(cbox.classList.contains('open')) track('call'); });
-  $('smp-call-close').addEventListener('click', function(){ cbox.classList.remove('open'); });
-  var vcall=null, vstart=$('smp-vstart'), vend=$('smp-vend'), vst=$('smp-vst');
-  function vreset(){ vcall=null; vstart.style.display=''; vend.style.display='none'; vstart.disabled=false; }
-  vstart.addEventListener('click', function(){
-    vstart.disabled=true; vst.textContent=t('Conectando…','Connecting…');
+  var lang=ES?'es':'en';
+  /* Botón azul: inicia la llamada directo (solo pide permiso de micrófono si hace falta) */
+  var fab=$('smp-call-fab'), vcall=null, calling=false;
+  var toast=document.createElement('div'); toast.id='smp-ctoast';
+  toast.style.cssText='position:fixed;right:88px;bottom:96px;background:#1e88e5;color:#fff;padding:8px 14px;border-radius:999px;font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25);z-index:9991;display:none;max-width:calc(100vw - 120px);';
+  document.body.appendChild(toast);
+  var hangIcon='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1A15.4 15.4 0 0 0 12 9z"/></svg>';
+  function say(txt, ms){ toast.textContent=txt; toast.style.display=txt?'':'none'; if(ms) setTimeout(function(){ if(toast.textContent===txt) toast.style.display='none'; }, ms); }
+  function setLive(on){ calling=on; fab.innerHTML=on?hangIcon:phoneIcon; fab.style.background=on?'#e53935':''; fab.setAttribute('aria-label', on?'Hang up':'Call'); }
+  function endCall(msg){ if(vcall){ try{vcall.end();}catch(e){} } vcall=null; setLive(false); say(msg||'', 4000); }
+  fab.addEventListener('click', function(){
+    if(calling){ endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); return; }
+    track('call'); setLive(true); say(t('Conectando…','Connecting…'));
     import('https://cdn.jsdelivr.net/npm/retell-client-js-sdk@3.0.4/+esm').then(function(m){
+      if(!calling) return;
       var client=new m.RetellClient({key:'proxy',fetch:function(url,init){
         var u=String(url);
         if(u.indexOf('/v3/create-web-call')>-1){
@@ -175,23 +179,10 @@
         return fetch(url,init);
       }});
       vcall=client.createWebCall({agent_id:'site',hooks:{
-        onStatus:function(s){ if(s==='live'){ vst.textContent=t('En llamada. Habla con confianza 🙂','On the call. Go ahead and talk 🙂'); vstart.style.display='none'; vend.style.display=''; } },
-        onEnd:function(){ vst.textContent=t('Llamada terminada. ¡Gracias!','Call ended. Thank you!'); vreset(); },
-        onError:function(){ vst.textContent=t('La llamada no está disponible ahora. Déjanos tu número abajo y te llamamos.','Voice calls are not available right now. Leave your number below and we\'ll call you.'); vreset(); }
+        onStatus:function(st){ if(st==='live') say(t('En llamada · toca el botón rojo para colgar','On the call · tap the red button to hang up')); },
+        onEnd:function(){ endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); },
+        onError:function(){ endCall(t('No se pudo conectar. Revisa el permiso del micrófono o usa el chat.','Could not connect. Check microphone permission or use the chat.')); }
       }});
-    }).catch(function(){ vst.textContent=t('No se pudo iniciar la llamada. Déjanos tu número abajo.','Could not start the call. Leave your number below.'); vreset(); });
-  });
-  vend.addEventListener('click', function(){ if(vcall){ try{vcall.end();}catch(e){} } vreset(); vst.textContent=t('Llamada terminada.','Call ended.'); });
-  $('smp-call-form').addEventListener('submit', function(e){
-    e.preventDefault(); if(sent) return;
-    var b=$('smp-csend'), msg=$('smp-cmsg');
-    var leadId='lead-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    var data={eventId:leadId,lang:lang,name:$('smp-name').value.trim(),phone:$('smp-phone').value.trim(),when:$('smp-when').value};
-    if((data.phone.match(/\d/g)||[]).length<10){ msg.textContent=t('Escribe un teléfono válido (10 dígitos).','Please enter a valid phone (10 digits).'); return; }
-    b.disabled=true; msg.textContent='';
-    fetch('/api/callback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)})
-      .then(function(r){return r.json();})
-      .then(function(d){ if(d&&d.ok){ sent=true; msg.textContent=lang==='es'?'¡Listo! Te llamamos muy pronto.':'Done! We\'ll call you back shortly.'; if(window.fbq) try{fbq('track','Lead',{},{eventID:leadId});}catch(e){} } else { b.disabled=false; msg.textContent=t('No se pudo enviar. Intenta de nuevo.','Could not send. Please try again.'); } })
-      .catch(function(){ b.disabled=false; msg.textContent=t('Sin conexión. Intenta de nuevo.','Connection problem. Please try again.'); });
+    }).catch(function(){ endCall(t('No se pudo iniciar la llamada. Usa el chat.','Could not start the call. Please use the chat.')); });
   });
 })();
