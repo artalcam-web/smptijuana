@@ -10,14 +10,39 @@ function safeEqual(a, b) {
   return r === 0;
 }
 
+// Contraseña: si se cambió desde el panel, se guarda cifrada (PBKDF2) en KV y tiene prioridad sobre ADMIN_PASSWORD.
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+async function pbkdf2(pw, saltB64, iter) {
+  const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, key, 256);
+  return b64(new Uint8Array(bits));
+}
+async function checkPassword(env, pw) {
+  const rec = await env.CHATS.get("admin:password", "json");
+  if (rec && rec.hash) return safeEqual(await pbkdf2(pw, rec.salt, rec.iter), rec.hash);
+  return !!env.ADMIN_PASSWORD && safeEqual(pw, env.ADMIN_PASSWORD);
+}
+async function setPassword(env, pw) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+  const iter = 100000;
+  await env.CHATS.put("admin:password", JSON.stringify({ salt, iter, hash: await pbkdf2(pw, salt, iter), changed: new Date().toISOString() }));
+}
+
 export async function onRequestPost({ request, env }) {
-  if (!env.ADMIN_PASSWORD) return json({ error: "no_password_configured" }, 503);
   if (!env.CHATS) return json({ error: "no_storage" }, 503);
   let b = {};
   try { b = await request.json(); } catch {}
-  if (!safeEqual(String(b.password || ""), env.ADMIN_PASSWORD)) {
+  if (!env.ADMIN_PASSWORD && !(await env.CHATS.get("admin:password"))) return json({ error: "no_password_configured" }, 503);
+  if (!(await checkPassword(env, String(b.password || "")))) {
     await new Promise((r) => setTimeout(r, 800));
     return json({ error: "wrong_password" }, 401);
+  }
+  if (b.newPassword !== undefined) {
+    const np = String(b.newPassword || "");
+    if (np.length < 8) return json({ error: "too_short" }, 400);
+    await setPassword(env, np);
+    return json({ ok: true });
   }
   if (b.img) {
     // Foto de un chat: img = "chatId:imgId", o "deposit"

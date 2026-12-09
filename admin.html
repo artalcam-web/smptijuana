@@ -55,7 +55,7 @@
   <p class="err" id="err"></p>
 </div>
 <div id="app" style="display:none;">
-  <header><h1>Panel SMP Tijuana</h1><div><button id="refresh">Actualizar</button> <button id="logout">Salir</button></div></header>
+  <header><h1>Panel SMP Tijuana</h1><div><button id="refresh">Actualizar</button> <button id="chpw">Contraseña</button> <button id="logout">Salir</button></div></header>
   <div class="wrap">
     <div class="tabs"><button id="t-chats" class="sel">Chats</button><button id="t-voice">Llamadas</button><button id="t-calls">Pedir llamada</button></div>
     <div class="tabs" style="padding-top:0;"><button id="t-appts">Citas</button><button id="t-hours">Horario</button></div>
@@ -206,6 +206,28 @@
   document.getElementById('t-appts').addEventListener('click',function(){ tab='appts'; render(); });
   document.getElementById('t-hours').addEventListener('click',function(){ tab='hours'; render(); });
   document.getElementById('logout').addEventListener('click',function(){ logout(''); });
+  document.getElementById('chpw').addEventListener('click',function(){
+    view.innerHTML='<div class="card"><h3>Cambiar contraseña del panel</h3>'
+      +'<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;">'
+      +'<input id="pw-cur" type="password" class="linkbox" placeholder="Contraseña actual" autocomplete="current-password">'
+      +'<input id="pw-new" type="password" class="linkbox" placeholder="Nueva contraseña (mínimo 8 caracteres)" autocomplete="new-password">'
+      +'<input id="pw-new2" type="password" class="linkbox" placeholder="Repite la nueva contraseña" autocomplete="new-password">'
+      +'<button class="btn" id="pw-save">Guardar nueva contraseña</button><p id="pw-msg" class="small"></p></div></div>';
+    document.getElementById('pw-save').addEventListener('click',function(){
+      var cur=document.getElementById('pw-cur').value, n1=document.getElementById('pw-new').value, n2=document.getElementById('pw-new2').value, msg=document.getElementById('pw-msg');
+      if(n1.length<8){ msg.textContent='La nueva contraseña debe tener al menos 8 caracteres.'; return; }
+      if(n1!==n2){ msg.textContent='Las contraseñas nuevas no coinciden.'; return; }
+      msg.textContent='Guardando…';
+      fetch('/api/admin/data',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:cur,newPassword:n1})})
+        .then(function(r){ return r.json().then(function(j){ return {s:r.status,j:j}; }); })
+        .then(function(r){
+          if(r.s===401){ msg.textContent='La contraseña actual no es correcta.'; return; }
+          if(!r.j.ok){ msg.textContent='No se pudo guardar. Intenta de nuevo.'; return; }
+          pw=n1; try{ sessionStorage.setItem('smp_admin',pw); }catch(e){}
+          msg.textContent='¡Listo! Desde ahora entra con la nueva contraseña.';
+        }).catch(function(){ msg.textContent='Sin conexión. Intenta de nuevo.'; });
+    });
+  });
   document.getElementById('t-chats').addEventListener('click',function(){ tab='chats'; render(); });
   document.getElementById('t-calls').addEventListener('click',function(){ tab='calls'; render(); });
   document.getElementById('t-voice').addEventListener('click',function(){ tab='voice'; render(); });
