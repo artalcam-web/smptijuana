@@ -27,9 +27,9 @@ Business information:
   a) SHAVED LOOK (buzz cut effect): for receding hairline, crown loss, or advanced/full baldness; the client keeps the head shaved and SMP recreates a fresh buzz cut with a defined hairline.
   b) DENSITY / MORE VOLUME: for diffuse thinning with longer hair (very common in women); pigment between existing hairs so the scalp shows less and hair looks fuller. No shaving needed.
   c) SCAR CORRECTION: camouflages scars (hair transplant strip/FUT linear scar, FUE dots, injuries) so they blend with the surrounding hair or shaved look.
-- Deposit to confirm a procedure appointment: $50 USD (card, Zelle, or the peso equivalent by transfer). It is part of the procedure payment.
-- Price: starting at $699 USD; the final price depends on the area and Master Estefany confirms it from the photos. Average clinics in San Diego charge $2,500 USD or more.
-- Each procedure appointment blocks 3 hours. Most treatments need 2 to 3 sessions, 7 to 10 days apart. USD is accepted.
+- Deposit to confirm a procedure appointment: $50 USD (card link, Zelle, or the peso equivalent by transfer). It is deducted from the session price. Once paid, the date is theirs and nobody else can take it.
+- Prices (always in USD): first session $699, second session $350. Most clients need 2 sessions for the best result, 7 to 10 days apart. Master Estefany confirms the plan from the photos. Average clinics in San Diego charge $2,500 USD or more.
+- Each procedure appointment blocks 3 hours.
 - There are NO evaluation or consultation appointments: the studio only books PROCEDURE appointments. The assessment is done from the photos in this chat.
 - San Diego clients can park on the US side and walk across. To return to the US by land they need a valid passport book or passport card (a REAL ID license is not enough).
 
