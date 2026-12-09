@@ -115,13 +115,13 @@ function depositText(st, lang, appt) {
   const when = niceDate(appt.date, appt.time, lang);
   const amt = st.depositAmount ? `$${st.depositAmount} ${st.depositCurrency}` : "";
   if (lang === "en") {
-    return `Your time is on hold: ${when} (3 hours). To confirm it, please pay the deposit${amt ? " of " + amt : ""} within ${st.holdHours} hours.` +
+    return `Great news, that time is available for you: ${when} (3 hours). I'm holding it for ${st.holdHours} hours. To lock it in so nobody else can take it, just send the ${amt ? amt + " " : ""}deposit.` +
       (st.depositInfo ? `\n\n${st.depositInfo}` : `\n\nOur team will send you the payment details by WhatsApp right away.`) +
-      `\n\nThen send the photo or screenshot of your receipt here with the 📎 button and your appointment will be confirmed.`;
+      `\n\nAs soon as you pay, send the photo or screenshot of your receipt here with the 📎 button and your date is officially yours.`;
   }
-  return `Tu horario quedó apartado: ${when} (3 horas). Para confirmarlo, realiza el anticipo${amt ? " de " + amt : ""} en las próximas ${st.holdHours} horas.` +
+  return `¡Excelente! Ese horario está disponible para ti: ${when} (3 horas). Te lo aparto por ${st.holdHours} horas. Para asegurarlo y que nadie más te lo gane, solo falta el anticipo${amt ? " de " + amt : ""}.` +
     (st.depositInfo ? `\n\n${st.depositInfo}` : `\n\nNuestro equipo te manda los datos de pago por WhatsApp en un momento.`) +
-    `\n\nDespués manda aquí la foto o captura del comprobante con el botón 📎 y tu cita queda confirmada.`;
+    `\n\nEn cuanto pagues, manda aquí la foto o captura del comprobante con el botón 📎 y tu fecha queda oficialmente tuya.`;
 }
 
 export async function onRequestPost({ request, env, waitUntil }) {
@@ -170,8 +170,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (conf) {
       const when = niceDate(conf.date, conf.time, lang);
       const reply = lang === "en"
-        ? `Thank you! We received your deposit receipt and your appointment is CONFIRMED ✅\n${when} (3 hours) with Master Estefany Ruiz.\nNew City Medical Plaza, Paseo del Centenario 9580, Interior 708, 7th floor, Zona Río, Tijuana.\nCome with clean, dry hair. Any questions, write here or on WhatsApp +52 664 219 0802.`
-        : `¡Gracias! Recibimos tu comprobante y tu cita está CONFIRMADA ✅\n${when} (3 horas) con Master Estefany Ruiz.\nNew City Medical Plaza, Paseo del Centenario 9580, Interior 708, Piso 7, Zona Río, Tijuana.\nVen con el cabello limpio y seco. Cualquier duda, escríbenos aquí o por WhatsApp al +52 664 219 0802.`;
+        ? `Thank you! We received your deposit and your appointment is CONFIRMED ✅ The date is yours now, nobody else can take it.\n${when} (3 hours) with Master Estefany Ruiz.\nNew City Medical Plaza, Paseo del Centenario 9580, Interior 708, 7th floor, Zona Río, Tijuana.\nCome with clean, dry hair. Any questions, write here or on WhatsApp +52 664 219 0802.`
+        : `¡Gracias! Recibimos tu anticipo y tu cita está CONFIRMADA ✅ La fecha ya es tuya, nadie más te la puede ganar.\n${when} (3 horas) con Master Estefany Ruiz.\nNew City Medical Plaza, Paseo del Centenario 9580, Interior 708, Piso 7, Zona Río, Tijuana.\nVen con el cabello limpio y seco. Cualquier duda, escríbenos aquí o por WhatsApp al +52 664 219 0802.`;
       const event = { name: "Purchase", id: "dep-" + conf.id, value: parseFloat(st.depositAmount) || 0, currency: st.depositCurrency || "USD" };
       waitUntil(notifyWhatsApp(env, `💰 Procedimiento CONFIRMADO (anticipo recibido) – SMP Tijuana\n${niceDate(conf.date, conf.time, "es")} (3 h)\nNombre: ${conf.name}\nTeléfono: ${conf.phone}\nServicio: ${conf.service}\nComprobante: ${receipt.desc || "(ver en el panel)"}\nPanel: https://smptijuana.com/admin`, "confirmed"));
       waitUntil(metaEvent(env, request, "Purchase", { eventId: event.id, phone: conf.phone, value: event.value || undefined, currency: event.currency, sourceUrl: request.headers.get("referer") || undefined }));
