@@ -38,7 +38,11 @@
   + '.smp-lang button.sel{background:#1e88e5;color:#fff;}'
   + '.smp-btn{background:#1e88e5;color:#fff;border:none;border-radius:999px;padding:12px;font:inherit;font-weight:600;cursor:pointer;}.smp-btn:disabled{opacity:.5;}'
   + '.wa-float{right:auto!important;left:20px!important;bottom:20px!important;}body.smp-full .wa-float{display:none!important;}'
-  + 'body.smp-full{overflow:hidden;}body.smp-full .smp-fab{display:none;}';
+  + 'body.smp-full{overflow:hidden;}body.smp-full .smp-fab,body.smp-full #smp-ctoast{display:none;}'
+  + '#smp-fabs{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;z-index:9989;color-scheme:light;}'
+  + '#smp-fabs .smp-fab,#smp-fabs #smp-ctoast{pointer-events:auto;}'
+  + '.smp-fab{bottom:calc(20px + env(safe-area-inset-bottom));}#smp-call-fab{bottom:calc(90px + env(safe-area-inset-bottom));}'
+  + '#smp-chat[popover]{margin:0;padding:0;border:0;max-width:none;max-height:none;}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var chatIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
@@ -71,6 +75,14 @@
   + '</div>';
   document.body.appendChild(wrap);
   function $(id){ return document.getElementById(id); }
+  /* Capa superior (popover): los botones flotan aunque el iPhone o una extensión de modo oscuro apliquen filtros a la página */
+  var canTop = typeof HTMLElement!=='undefined' && HTMLElement.prototype.hasOwnProperty('showPopover');
+  function toTop(el){ if(!canTop) return; try{ el.setAttribute('popover','manual'); el.showPopover(); }catch(e){} }
+  function offTop(el){ if(!canTop) return; try{ el.hidePopover(); }catch(e){} }
+  var fabs=document.createElement('div'); fabs.id='smp-fabs';
+  fabs.appendChild($('smp-call-fab')); fabs.appendChild($('smp-chat-fab'));
+  document.body.appendChild(fabs);
+  toTop(fabs);
   /* Pixel de Meta (Contact) y conversión de Google Ads al abrir el chat o la llamada */
   function track(method){
     try { if (window.fbq) fbq('track','Contact',{method:method}); } catch(e){}
@@ -85,7 +97,7 @@
   function add(text,who,extra,img){ var d=document.createElement('div'); d.className='smp-msg '+who+(extra?' '+extra:''); d.textContent=text||''; [].concat(img||[]).forEach(function(u){ var i=document.createElement('img'); i.src=u; i.alt=''; i.onload=function(){ msgsEl.scrollTop=msgsEl.scrollHeight; }; i.onclick=function(){ window.open(u,'_blank'); }; d.appendChild(i); }); msgsEl.appendChild(d); msgsEl.scrollTop=msgsEl.scrollHeight; return d; }
   function openChat(){
     $('smp-call').classList.remove('open');
-    box.classList.add('open'); document.body.classList.add('smp-full');
+    box.classList.add('open'); document.body.classList.add('smp-full'); offTop(fabs); toTop(box);
     if(!msgsEl.children.length && history.length){ history.forEach(function(m){ add(m.content, m.role==='user'?'me':'bot'); }); }
     if(!msgsEl.children.length){
       add(t('¡Hola! Soy la asistente de SMP Tijuana. Cuéntame qué te gustaría mejorar (entradas, coronilla, calvicie, poca densidad o una cicatriz) y te ayudo a apartar tu procedimiento. 📎 Puedes mandarme fotos aquí.',
@@ -102,7 +114,7 @@
   });
   if(location.hash==='#chat') setTimeout(openChat, 300);
   $('smp-chat-fab').addEventListener('click', openChat);
-  $('smp-chat-close').addEventListener('click', function(){ box.classList.remove('open'); document.body.classList.remove('smp-full'); });
+  $('smp-chat-close').addEventListener('click', function(){ offTop(box); box.classList.remove('open'); document.body.classList.remove('smp-full'); toTop(fabs); });
   function ask(text, imgs){
     busy=true; send.disabled=true;
     var typing=add(t('Escribiendo…','Typing…'),'bot','typing');
@@ -159,7 +171,7 @@
   var fab=$('smp-call-fab'), vcall=null, calling=false;
   var toast=document.createElement('div'); toast.id='smp-ctoast';
   toast.style.cssText='position:fixed;right:88px;bottom:96px;background:#1e88e5;color:#fff;padding:8px 14px;border-radius:999px;font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25);z-index:9991;display:none;max-width:calc(100vw - 120px);';
-  document.body.appendChild(toast);
+  fabs.appendChild(toast);
   var hangIcon='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1A15.4 15.4 0 0 0 12 9z"/></svg>';
   function say(txt, ms){ toast.textContent=txt; toast.style.display=txt?'':'none'; if(ms) setTimeout(function(){ if(toast.textContent===txt) toast.style.display='none'; }, ms); }
   function setLive(on){ calling=on; fab.innerHTML=on?hangIcon:phoneIcon; fab.style.background=on?'#e53935':''; fab.setAttribute('aria-label', on?'Hang up':'Call'); }
