@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (!c || !(await allowedAgents(env)).has(c.agent_id)) return;
     await env.CHATS.put(key, "1", { expirationTtl: 86400 * 7 });
     if (ev === "call_started") {
-      await relay(env, `📞 SMP Tijuana: Sofía está atendiendo una llamada de ${who(c)}.\nEscúchala en vivo: dashboard.retellai.com → Live Monitoring.`);
+      await relay(env, `📞 SMP Tijuana: entró una llamada de ${who(c)}${c.to_number ? " al " + c.to_number : ""}.\nEscúchala en vivo: dashboard.retellai.com → Live Monitoring.`);
     } else {
       const secs = Math.round((c.duration_ms || ((c.end_timestamp || 0) - (c.start_timestamp || 0))) / 1000);
       const mins = Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
