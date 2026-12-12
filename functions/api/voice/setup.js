@@ -15,19 +15,18 @@ async function agentInfo(env, id) {
   const r = await fetch(API + "/get-agent/" + id, { headers: hdr(env) });
   if (!r.ok) return { agent_id: id, error: r.status };
   const a = await r.json();
-  return { agent_id: id, name: a.agent_name, webhook_url: a.webhook_url || null, webhook_events: a.webhook_events || null };
+  return { agent_id: id, name: a.agent_name, version: a.version, is_published: a.is_published, webhook_url: a.webhook_url || null, webhook_events: a.webhook_events || null };
 }
 
 async function status(env) {
-  const nr = await fetch(API + "/list-phone-numbers", { headers: hdr(env) });
+  const nr = await fetch(API + "/v2/list-phone-numbers", { headers: hdr(env) });
   const nums = await nr.json().catch(() => null);
-  const phones = (Array.isArray(nums) ? nums : []).map((n) => ({
-    number: n.phone_number, nickname: n.nickname || null,
-    inbound_agent_id: n.inbound_agent_id || null, outbound_agent_id: n.outbound_agent_id || null,
-  }));
-  const ids = new Set([env.RETELL_AGENT_ID, ...phones.map((p) => p.inbound_agent_id)].filter(Boolean));
+  const items = (nums && (nums.items || (Array.isArray(nums) ? nums : []))) || [];
+  const phones = items.map((n) => ({ number: n.phone_number, nickname: n.nickname || null, inbound_agents: n.inbound_agents || null, inbound_sms_agents: n.inbound_sms_agents || null }));
+  const ids = new Set([env.RETELL_AGENT_ID].filter(Boolean));
+  phones.forEach((p) => (p.inbound_agents || []).forEach((x) => ids.add(x.agent_id)));
   const agents = await Promise.all([...ids].map((id) => agentInfo(env, id)));
-  return { site_agent: env.RETELL_AGENT_ID, phones_status: nr.status, phones_raw: Array.isArray(nums) ? undefined : JSON.stringify(nums).slice(0, 300), phones, agents, relay_configured: !!env.RELAY_TOKEN };
+  return { site_agent: env.RETELL_AGENT_ID, phones_status: nr.status, phones_raw: items.length ? undefined : JSON.stringify(nums).slice(0, 300), phones, agents, relay_configured: !!env.RELAY_TOKEN };
 }
 
 export async function onRequestGet({ request, env }) {
@@ -45,7 +44,7 @@ export async function onRequestPost({ request, env }) {
   for (const id of agents) {
     const r = await fetch(API + "/update-agent/" + id, { method: "PATCH", headers: hdr(env), body: JSON.stringify({ webhook_url: HOOK, webhook_events: ["call_started", "call_ended", "call_analyzed"] }) });
     let pub = null;
-    if (r.ok) { try { const pr = await fetch(API + "/publish-agent/" + id, { method: "POST", headers: hdr(env) }); pub = pr.status + " " + (await pr.text()).slice(0, 200); } catch {} }
+    if (r.ok && b.publish) { try { const pr = await fetch(API + "/publish-agent-version/" + id, { method: "POST", headers: hdr(env) }); pub = pr.status + " " + (await pr.text()).slice(0, 300); } catch {} }
     out.push({ id, update: r.status, publish: pub, error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
   if (env.CHATS) await env.CHATS.put("config:notify_agents", JSON.stringify(agents));
