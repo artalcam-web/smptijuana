@@ -42,6 +42,12 @@ async function llmOf(env, agentId) {
 export async function onRequestGet({ request, env }) {
   if (!authed(request, env)) return json({ error: "forbidden" }, 403);
   const q = new URL(request.url).searchParams;
+  if (q.get("call")) {
+    const r = await fetch(API + "/v2/get-call/" + encodeURIComponent(q.get("call")), { headers: hdr(env) });
+    const c = await r.json().catch(() => ({}));
+    return json({ status: r.status, call_status: c.call_status, disconnection_reason: c.disconnection_reason, from: c.from_number, to: c.to_number,
+      agent: c.agent_id, duration_ms: c.duration_ms, transcript: String(c.transcript || "").slice(0, 3000), error: r.ok ? null : JSON.stringify(c).slice(0, 300) });
+  }
   if (q.get("voices")) {
     const r = await fetch(API + "/list-voices", { headers: hdr(env) });
     const v = await r.json().catch(() => []);
