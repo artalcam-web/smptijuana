@@ -45,7 +45,9 @@ export async function onRequestPost({ request, env }) {
         method: "POST",
         headers: { authorization: "Bearer " + env.RETELL_API_KEY, "content-type": "application/json" },
         body: JSON.stringify({ agent_id: agent, from_number: p.From || undefined, to_number: p.To || undefined, direction: "inbound", metadata: { twilio_call_sid: callSid },
-          retell_llm_dynamic_variables: agent === SOFIA ? { preferred_language: "the caller's language (English or Spanish)", greeting: greeting() } : undefined }),
+          retell_llm_dynamic_variables: agent === SOFIA
+            ? { preferred_language: "the caller's language (English or Spanish)", greeting: greeting(), call_direction: "inbound" }
+            : { call_direction: "inbound" } }),
       });
       if (!r.ok) return xml(sorry);
       callId = (await r.json()).call_id;
