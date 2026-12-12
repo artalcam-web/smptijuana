@@ -1,10 +1,20 @@
 // Llamadas entrantes al número de Twilio del SMP (+1 858 667 4558): se registran en Retell
 // y Twilio marca al agente por SIP. En Twilio, "A call comes in" (POST) apunta a
 // https://smptijuana.com/api/twilio/voice
-// El agente es el mismo del número de Retell (Andrew Ventas Injerto) salvo que se cambie
-// en KV config:twilio_agent. Antes de contestar se deja timbrar config:ring_delay_ms (1.5 s).
+// El agente depende del número marcado (AGENT_BY_NUMBER). Antes de contestar se deja timbrar config:ring_delay_ms (1.5 s).
 const xml = (b) => new Response(b, { headers: { "content-type": "text/xml; charset=utf-8" } });
-const DEFAULT_AGENT = "agent_836c3039505daebdb03993673b";
+const DEFAULT_AGENT = "agent_836c3039505daebdb03993673b"; // Andrew Ventas Injerto (Hair Transplant)
+// Agente por número de Twilio.
+const AGENT_BY_NUMBER = {
+  "+18586674558": "agent_836c3039505daebdb03993673b", // Hair Transplant → Andrew
+  "+18582424580": "agent_9eb6f13479335bd3f3543f2ba7", // SMP Tijuana → Sofía
+};
+const SOFIA = "agent_9eb6f13479335bd3f3543f2ba7";
+// Saludo de Sofía según la hora de Tijuana (el mismo que usa la llamada desde la página).
+function greeting() {
+  const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Tijuana", hour: "numeric", hour12: false }).format(new Date()), 10) % 24;
+  return `Hello, SMP Tijuana, ${h < 12 ? "good morning" : h < 18 ? "good afternoon" : "good evening"}, this is Sofia speaking.`;
+}
 const ACCOUNT_SHA256 = "5c8e1903e6a221f67b3234926a7be811782693b5bb0da78cac1943ecf4676f91"; // huella de la cuenta de Twilio del dueño
 async function sha256(t) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
@@ -22,9 +32,8 @@ export async function onRequestPost({ request, env }) {
   const callSid = p.CallSid || "";
   if (!env.RETELL_API_KEY || !callSid) return xml(sorry);
 
-  let agent = DEFAULT_AGENT, delay = 1500;
+  let agent = AGENT_BY_NUMBER[p.To] || DEFAULT_AGENT, delay = 1500;
   if (env.CHATS) {
-    try { agent = (await env.CHATS.get("config:twilio_agent")) || agent; } catch {}
     try { const v = parseInt(await env.CHATS.get("config:ring_delay_ms"), 10); if (v >= 0 && v <= 8000) delay = v; } catch {}
   }
 
@@ -35,7 +44,8 @@ export async function onRequestPost({ request, env }) {
       const r = await fetch("https://api.retellai.com/v2/register-phone-call", {
         method: "POST",
         headers: { authorization: "Bearer " + env.RETELL_API_KEY, "content-type": "application/json" },
-        body: JSON.stringify({ agent_id: agent, from_number: p.From || undefined, to_number: p.To || undefined, direction: "inbound", metadata: { twilio_call_sid: callSid } }),
+        body: JSON.stringify({ agent_id: agent, from_number: p.From || undefined, to_number: p.To || undefined, direction: "inbound", metadata: { twilio_call_sid: callSid },
+          retell_llm_dynamic_variables: agent === SOFIA ? { preferred_language: "the caller's language (English or Spanish)", greeting: greeting() } : undefined }),
       });
       if (!r.ok) return xml(sorry);
       callId = (await r.json()).call_id;
