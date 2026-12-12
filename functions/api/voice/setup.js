@@ -22,7 +22,7 @@ async function status(env) {
   const nr = await fetch(API + "/v2/list-phone-numbers", { headers: hdr(env) });
   const nums = await nr.json().catch(() => null);
   const items = (nums && (nums.items || (Array.isArray(nums) ? nums : []))) || [];
-  const phones = items.map((n) => ({ number: n.phone_number, nickname: n.nickname || null, inbound_agents: n.inbound_agents || null, inbound_sms_agents: n.inbound_sms_agents || null }));
+  const phones = items.map((n) => ({ number: n.phone_number, nickname: n.nickname || null, inbound_webhook_url: n.inbound_webhook_url || null, inbound_agents: n.inbound_agents || null, inbound_sms_agents: n.inbound_sms_agents || null }));
   const ids = new Set([env.RETELL_AGENT_ID].filter(Boolean));
   phones.forEach((p) => (p.inbound_agents || []).forEach((x) => ids.add(x.agent_id)));
   const agents = await Promise.all([...ids].map((id) => agentInfo(env, id)));
@@ -38,6 +38,11 @@ export async function onRequestPost({ request, env }) {
   if (!authed(request, env)) return json({ error: "forbidden" }, 403);
   let b = {};
   try { b = await request.json(); } catch {}
+  if (b.ring_number) {
+    if (env.CHATS && b.ring_delay_ms != null) await env.CHATS.put("config:ring_delay_ms", String(parseInt(b.ring_delay_ms, 10)));
+    const r = await fetch(API + "/update-phone-number/" + encodeURIComponent(b.ring_number), { method: "PATCH", headers: hdr(env), body: JSON.stringify({ inbound_webhook_url: b.ring_off ? null : "https://smptijuana.com/api/voice/inbound" }) });
+    return json({ ring: r.status, error: r.ok ? null : (await r.text()).slice(0, 300), after: await status(env) });
+  }
   const agents = (b.agents || []).filter((x) => typeof x === "string" && x.startsWith("agent_"));
   if (!agents.length) return json({ error: "no_agents" }, 400);
   const out = [];
