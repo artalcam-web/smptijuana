@@ -239,9 +239,18 @@ export async function notifyWhatsApp(env, text, group = "request") {
     : [[env.NOTIFY_CLINIC_PHONE, env.NOTIFY_CLINIC_KEY], [env.NOTIFY_OWNER_PHONE, env.NOTIFY_OWNER_KEY]];
   const seen = new Set();
   const targets = pairs.filter(([p, k]) => p && k && !seen.has(p) && seen.add(p));
-  await Promise.all(targets.map(([phone, key]) =>
+  const jobs = targets.map(([phone, key]) =>
     fetch("https://api.callmebot.com/whatsapp.php?phone=" + encodeURIComponent(phone) + "&text=" + encodeURIComponent(text) + "&apikey=" + encodeURIComponent(key)).catch(() => null)
-  ));
+  );
+  // También por SMS al dueño, por el relevo de gabbysmaids.com (número de Twilio).
+  if (env.RELAY_TOKEN) {
+    jobs.push(fetch("https://gabbysmaids.com/api/relay/owner-sms", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-relay-token": env.RELAY_TOKEN },
+      body: JSON.stringify({ text }),
+    }).catch(() => null));
+  }
+  await Promise.all(jobs);
 }
 
 export function niceDate(ymd, time, lang) {
