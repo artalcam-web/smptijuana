@@ -41,7 +41,15 @@ async function llmOf(env, agentId) {
 
 export async function onRequestGet({ request, env }) {
   if (!authed(request, env)) return json({ error: "forbidden" }, 403);
-  const ag = new URL(request.url).searchParams.get("agent");
+  const q = new URL(request.url).searchParams;
+  if (q.get("voices")) {
+    const r = await fetch(API + "/list-voices", { headers: hdr(env) });
+    const v = await r.json().catch(() => []);
+    const f = q.get("voices").toLowerCase();
+    return json((Array.isArray(v) ? v : []).filter((x) => f === "1" || JSON.stringify(x).toLowerCase().includes(f))
+      .map((x) => ({ voice_id: x.voice_id, name: x.voice_name, provider: x.provider, gender: x.gender, accent: x.accent, age: x.age })));
+  }
+  const ag = q.get("agent");
   if (ag) {
     const { agent, engine, llm } = await llmOf(env, ag);
     return json({ name: agent.agent_name, engine, begin_message: llm && llm.begin_message, start_speaker: llm && llm.start_speaker,
@@ -94,6 +102,15 @@ export async function onRequestPost({ request, env }) {
     const ar = await fetch(API + "/create-agent", { method: "POST", headers: hdr(env), body: JSON.stringify(body) });
     const ag = await ar.json().catch(() => ({}));
     return json({ status: ar.status, agent_id: ag.agent_id || null, llm_id: llm.llm_id, error: ar.ok ? null : JSON.stringify(ag).slice(0, 400) }, ar.ok ? 200 : 400);
+  }
+  // agent_patch: cambiar nombre o voz de un agente.
+  if (b.agent_patch) {
+    const { agent, agent_name, voice_id } = b.agent_patch;
+    const body = {};
+    if (agent_name) body.agent_name = agent_name;
+    if (voice_id) body.voice_id = voice_id;
+    const r = await fetch(API + "/update-agent/" + agent, { method: "PATCH", headers: hdr(env), body: JSON.stringify(body) });
+    return json({ status: r.status, error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
   // phone_inbound: qué agente contesta las llamadas entrantes de un número.
   if (b.phone_inbound) {
