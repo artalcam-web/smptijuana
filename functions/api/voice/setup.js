@@ -19,14 +19,15 @@ async function agentInfo(env, id) {
 }
 
 async function status(env) {
-  const nums = await (await fetch(API + "/list-phone-numbers", { headers: hdr(env) })).json();
+  const nr = await fetch(API + "/list-phone-numbers", { headers: hdr(env) });
+  const nums = await nr.json().catch(() => null);
   const phones = (Array.isArray(nums) ? nums : []).map((n) => ({
     number: n.phone_number, nickname: n.nickname || null,
     inbound_agent_id: n.inbound_agent_id || null, outbound_agent_id: n.outbound_agent_id || null,
   }));
   const ids = new Set([env.RETELL_AGENT_ID, ...phones.map((p) => p.inbound_agent_id)].filter(Boolean));
   const agents = await Promise.all([...ids].map((id) => agentInfo(env, id)));
-  return { site_agent: env.RETELL_AGENT_ID, phones, agents, relay_configured: !!env.RELAY_TOKEN };
+  return { site_agent: env.RETELL_AGENT_ID, phones_status: nr.status, phones_raw: Array.isArray(nums) ? undefined : JSON.stringify(nums).slice(0, 300), phones, agents, relay_configured: !!env.RELAY_TOKEN };
 }
 
 export async function onRequestGet({ request, env }) {
@@ -44,7 +45,7 @@ export async function onRequestPost({ request, env }) {
   for (const id of agents) {
     const r = await fetch(API + "/update-agent/" + id, { method: "PATCH", headers: hdr(env), body: JSON.stringify({ webhook_url: HOOK, webhook_events: ["call_started", "call_ended", "call_analyzed"] }) });
     let pub = null;
-    if (r.ok) { try { pub = (await fetch(API + "/publish-agent/" + id, { method: "POST", headers: hdr(env) })).status; } catch {} }
+    if (r.ok) { try { const pr = await fetch(API + "/publish-agent/" + id, { method: "POST", headers: hdr(env) }); pub = pr.status + " " + (await pr.text()).slice(0, 200); } catch {} }
     out.push({ id, update: r.status, publish: pub, error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
   if (env.CHATS) await env.CHATS.put("config:notify_agents", JSON.stringify(agents));
