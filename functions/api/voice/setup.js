@@ -70,6 +70,7 @@ export async function onRequestPost({ request, env }) {
     if (env.CHATS && !(await env.CHATS.get("config:llm_backup:" + llm.llm_id))) await env.CHATS.put("config:llm_backup:" + llm.llm_id, JSON.stringify({ at: new Date().toISOString(), begin_message: llm.begin_message, general_prompt: llm.general_prompt }));
     const body = {};
     if (begin_message !== undefined) body.begin_message = begin_message;
+    if (typeof b.llm_patch.general_prompt === "string" && b.llm_patch.general_prompt.length > 50) body.general_prompt = b.llm_patch.general_prompt;
     // tools_upsert: reemplaza (por nombre) o agrega funciones del LLM. Las demás se quedan igual.
     if (Array.isArray(b.llm_patch.tools_upsert) && b.llm_patch.tools_upsert.length) {
       const incoming = b.llm_patch.tools_upsert.filter((t) => t && t.name && t.type);
