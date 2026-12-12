@@ -78,6 +78,30 @@ export async function onRequestPost({ request, env }) {
     if (r.ok && b.llm_patch.publish) { try { const pr = await fetch(API + "/publish-agent-version/" + agentId, { method: "POST", headers: hdr(env) }); pub = pr.status + " " + (await pr.text()).slice(0, 200); } catch {} }
     return json({ status: r.status, publish: pub, error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
+  // create_agent: nuevo LLM + agente, copiando voz e idioma de un agente plantilla.
+  if (b.create_agent) {
+    const ca = b.create_agent;
+    const tpl = ca.template ? await (await fetch(API + "/get-agent/" + ca.template, { headers: hdr(env) })).json() : {};
+    const lr = await fetch(API + "/create-retell-llm", { method: "POST", headers: hdr(env), body: JSON.stringify({
+      general_prompt: ca.general_prompt, begin_message: ca.begin_message ?? null, start_speaker: ca.start_speaker || "agent",
+      general_tools: ca.tools || [], model: ca.model || undefined }) });
+    const llm = await lr.json().catch(() => ({}));
+    if (!lr.ok) return json({ step: "llm", status: lr.status, error: JSON.stringify(llm).slice(0, 400) }, 400);
+    const body = { agent_name: ca.name, response_engine: { type: "retell-llm", llm_id: llm.llm_id },
+      voice_id: ca.voice_id || tpl.voice_id, language: ca.language || tpl.language || "multi",
+      webhook_url: HOOK, webhook_events: ["call_started", "call_ended", "call_analyzed"] };
+    for (const k of ["voice_temperature", "voice_speed", "responsiveness", "interruption_sensitivity", "enable_backchannel", "ambient_sound", "end_call_after_silence_ms", "max_call_duration_ms"]) if (tpl[k] !== undefined) body[k] = tpl[k];
+    const ar = await fetch(API + "/create-agent", { method: "POST", headers: hdr(env), body: JSON.stringify(body) });
+    const ag = await ar.json().catch(() => ({}));
+    return json({ status: ar.status, agent_id: ag.agent_id || null, llm_id: llm.llm_id, error: ar.ok ? null : JSON.stringify(ag).slice(0, 400) }, ar.ok ? 200 : 400);
+  }
+  // phone_inbound: qué agente contesta las llamadas entrantes de un número.
+  if (b.phone_inbound) {
+    const { number, agent } = b.phone_inbound;
+    const r = await fetch(API + "/update-phone-number/" + encodeURIComponent(number), { method: "PATCH", headers: hdr(env),
+      body: JSON.stringify({ inbound_agents: [{ agent_id: agent, weight: 1 }], inbound_agent_id: agent }) });
+    return json({ status: r.status, error: r.ok ? null : (await r.text()).slice(0, 300), after: await status(env) });
+  }
   if (b.ring_number) {
     if (env.CHATS && b.ring_delay_ms != null) await env.CHATS.put("config:ring_delay_ms", String(parseInt(b.ring_delay_ms, 10)));
     const r = await fetch(API + "/update-phone-number/" + encodeURIComponent(b.ring_number), { method: "PATCH", headers: hdr(env), body: JSON.stringify({ inbound_webhook_url: b.ring_off ? null : "https://smptijuana.com/api/voice/inbound" }) });
