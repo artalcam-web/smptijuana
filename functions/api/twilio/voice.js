@@ -2,6 +2,7 @@
 // y Twilio marca al agente por SIP. En Twilio, "A call comes in" (POST) apunta a
 // https://smptijuana.com/api/twilio/voice
 // El agente depende del número marcado (AGENT_BY_NUMBER). Antes de contestar se deja timbrar config:ring_delay_ms (1.5 s).
+import { ANDREW, andrewInboundOverride } from "../../_lib/andrew.js";
 const xml = (b) => new Response(b, { headers: { "content-type": "text/xml; charset=utf-8" } });
 const DEFAULT_AGENT = "agent_836c3039505daebdb03993673b"; // Andrew Ventas Injerto (Hair Transplant)
 // Agente por número de Twilio.
@@ -47,7 +48,8 @@ export async function onRequestPost({ request, env }) {
         body: JSON.stringify({ agent_id: agent, from_number: p.From || undefined, to_number: p.To || undefined, direction: "inbound", metadata: { twilio_call_sid: callSid },
           retell_llm_dynamic_variables: agent === SOFIA
             ? { preferred_language: "the caller's language (English or Spanish)", greeting: greeting(), call_direction: "inbound" }
-            : { call_direction: "inbound" } }),
+            : { call_direction: "inbound" },
+          agent_override: agent === ANDREW ? andrewInboundOverride() : undefined }),
       });
       if (!r.ok) return xml(sorry);
       callId = (await r.json()).call_id;
