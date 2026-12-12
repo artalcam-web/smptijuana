@@ -77,6 +77,7 @@ export async function onRequestPost({ request, env }) {
     const body = {};
     if (begin_message !== undefined) body.begin_message = begin_message;
     if (typeof b.llm_patch.general_prompt === "string" && b.llm_patch.general_prompt.length > 50) body.general_prompt = b.llm_patch.general_prompt;
+    if (["agent", "user"].includes(b.llm_patch.start_speaker)) body.start_speaker = b.llm_patch.start_speaker;
     // tools_upsert: reemplaza (por nombre) o agrega funciones del LLM. Las demás se quedan igual.
     if (Array.isArray(b.llm_patch.tools_upsert) && b.llm_patch.tools_upsert.length) {
       const incoming = b.llm_patch.tools_upsert.filter((t) => t && t.name && t.type);
