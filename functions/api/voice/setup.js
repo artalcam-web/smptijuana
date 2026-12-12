@@ -110,6 +110,7 @@ export async function onRequestPost({ request, env }) {
     const body = {};
     if (agent_name) body.agent_name = agent_name;
     if (voice_id) body.voice_id = voice_id;
+    for (const k of ["voice_speed", "voice_temperature", "responsiveness", "interruption_sensitivity"]) if (typeof b.agent_patch[k] === "number") body[k] = b.agent_patch[k];
     const r = await fetch(API + "/update-agent/" + agent, { method: "PATCH", headers: hdr(env), body: JSON.stringify(body) });
     return json({ status: r.status, error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
