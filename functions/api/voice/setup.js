@@ -46,7 +46,7 @@ export async function onRequestGet({ request, env }) {
     const { agent, engine, llm } = await llmOf(env, ag);
     return json({ name: agent.agent_name, engine, begin_message: llm && llm.begin_message, start_speaker: llm && llm.start_speaker,
       model: llm && llm.model, prompt: llm && llm.general_prompt, states: llm && (llm.states || []).map((x) => x.name),
-      tools: llm && (llm.general_tools || []).map((t) => t.name), dyn: llm && llm.default_dynamic_variables });
+      tools: llm && (llm.general_tools || []).map((t) => t.url ? t.name + " → " + String(t.url).split("?")[0] : t.name), is_published: agent.is_published, version: agent.version, dyn: llm && llm.default_dynamic_variables });
   }
   return json(await status(env));
 }
@@ -62,13 +62,21 @@ export async function onRequestPost({ request, env }) {
     if (env.CHATS && !(await env.CHATS.get("config:llm_backup:" + llm.llm_id))) await env.CHATS.put("config:llm_backup:" + llm.llm_id, JSON.stringify({ at: new Date().toISOString(), begin_message: llm.begin_message, general_prompt: llm.general_prompt }));
     const body = {};
     if (begin_message !== undefined) body.begin_message = begin_message;
+    // tools_upsert: reemplaza (por nombre) o agrega funciones del LLM. Las demás se quedan igual.
+    if (Array.isArray(b.llm_patch.tools_upsert) && b.llm_patch.tools_upsert.length) {
+      const incoming = b.llm_patch.tools_upsert.filter((t) => t && t.name && t.type);
+      const names = new Set(incoming.map((t) => t.name));
+      body.general_tools = [...(llm.general_tools || []).filter((t) => !names.has(t.name)), ...incoming];
+    }
     if (prompt_prefix) {
       let gp = llm.general_prompt || "";
       if (marker && gp.includes(marker)) gp = gp.slice(gp.indexOf(marker + "END") >= 0 ? gp.indexOf(marker + "END") + (marker + "END").length : 0).trimStart();
       body.general_prompt = prompt_prefix + "\n\n" + gp;
     }
     const r = await fetch(API + "/update-retell-llm/" + llm.llm_id, { method: "PATCH", headers: hdr(env), body: JSON.stringify(body) });
-    return json({ status: r.status, error: r.ok ? null : (await r.text()).slice(0, 300) });
+    let pub = null;
+    if (r.ok && b.llm_patch.publish) { try { const pr = await fetch(API + "/publish-agent-version/" + agentId, { method: "POST", headers: hdr(env) }); pub = pr.status + " " + (await pr.text()).slice(0, 200); } catch {} }
+    return json({ status: r.status, publish: pub, error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
   if (b.ring_number) {
     if (env.CHATS && b.ring_delay_ms != null) await env.CHATS.put("config:ring_delay_ms", String(parseInt(b.ring_delay_ms, 10)));
