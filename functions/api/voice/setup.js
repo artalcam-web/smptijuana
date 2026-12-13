@@ -126,7 +126,7 @@ export async function onRequestPost({ request, env }) {
     const body = {};
     if (agent_name) body.agent_name = agent_name;
     if (voice_id) body.voice_id = voice_id;
-    for (const k of ["voice_speed", "voice_temperature", "responsiveness", "interruption_sensitivity"]) if (typeof b.agent_patch[k] === "number") body[k] = b.agent_patch[k];
+    for (const k of ["voice_speed", "voice_temperature", "responsiveness", "interruption_sensitivity", "begin_message_delay_ms"]) if (typeof b.agent_patch[k] === "number") body[k] = b.agent_patch[k];
     // copy_from: copia de otro agente los ajustes de voz y sonido indicados en copy_keys (sin la voz misma, salvo que se pida).
     if (b.agent_patch.copy_from && Array.isArray(b.agent_patch.copy_keys)) {
       const src = await (await fetch(API + "/get-agent/" + b.agent_patch.copy_from, { headers: hdr(env) })).json();
