@@ -5,6 +5,8 @@ const API = "https://api.retellai.com";
 const json = (o, s = 200) => new Response(JSON.stringify(o, null, 2), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const hdr = (env) => ({ authorization: "Bearer " + env.RETELL_API_KEY, "content-type": "application/json" });
 const HOOK = "https://smptijuana.com/api/voice/events";
+// Ajustes de voz y sonido que se pueden ver y copiar de un agente a otro.
+const VOICE_KEYS = ["voice_id", "voice_model", "voice_speed", "voice_temperature", "volume", "responsiveness", "interruption_sensitivity", "enable_backchannel", "backchannel_frequency", "backchannel_words", "ambient_sound", "ambient_sound_volume", "reminder_trigger_ms", "reminder_max_count", "end_call_after_silence_ms", "max_call_duration_ms", "begin_message_delay_ms", "normalize_for_speech", "language", "denoising_mode", "stt_mode", "boosted_keywords", "pronunciation_dictionary", "allow_user_dtmf", "voicemail_option", "ring_duration_ms", "fallback_voice_ids"];
 
 function authed(request, env) {
   const t = request.headers.get("x-setup-token") || "";
@@ -54,6 +56,13 @@ export async function onRequestGet({ request, env }) {
     const f = q.get("voices").toLowerCase();
     return json((Array.isArray(v) ? v : []).filter((x) => f === "1" || JSON.stringify(x).toLowerCase().includes(f))
       .map((x) => ({ voice_id: x.voice_id, name: x.voice_name, provider: x.provider, gender: x.gender, accent: x.accent, age: x.age })));
+  }
+  // agent_full: los ajustes de voz y sonido del agente (no incluye llaves).
+  if (q.get("agent_full")) {
+    const a = await (await fetch(API + "/get-agent/" + q.get("agent_full"), { headers: hdr(env) })).json();
+    const o = { name: a.agent_name };
+    for (const k of VOICE_KEYS) if (a[k] !== undefined) o[k] = a[k];
+    return json(o);
   }
   const ag = q.get("agent");
   if (ag) {
@@ -118,8 +127,13 @@ export async function onRequestPost({ request, env }) {
     if (agent_name) body.agent_name = agent_name;
     if (voice_id) body.voice_id = voice_id;
     for (const k of ["voice_speed", "voice_temperature", "responsiveness", "interruption_sensitivity"]) if (typeof b.agent_patch[k] === "number") body[k] = b.agent_patch[k];
+    // copy_from: copia de otro agente los ajustes de voz y sonido indicados en copy_keys (sin la voz misma, salvo que se pida).
+    if (b.agent_patch.copy_from && Array.isArray(b.agent_patch.copy_keys)) {
+      const src = await (await fetch(API + "/get-agent/" + b.agent_patch.copy_from, { headers: hdr(env) })).json();
+      for (const k of b.agent_patch.copy_keys) if (VOICE_KEYS.includes(k)) body[k] = src[k] === undefined ? null : src[k];
+    }
     const r = await fetch(API + "/update-agent/" + agent, { method: "PATCH", headers: hdr(env), body: JSON.stringify(body) });
-    return json({ status: r.status, error: r.ok ? null : (await r.text()).slice(0, 300) });
+    return json({ status: r.status, sent: Object.keys(body), error: r.ok ? null : (await r.text()).slice(0, 300) });
   }
   // phone_inbound: qué agente contesta las llamadas entrantes de un número.
   if (b.phone_inbound) {

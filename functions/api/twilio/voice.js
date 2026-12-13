@@ -14,7 +14,8 @@ const SOFIA = "agent_9eb6f13479335bd3f3543f2ba7";
 // Saludo de Sofía según la hora de Tijuana (el mismo que usa la llamada desde la página).
 function greeting() {
   const h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Tijuana", hour: "numeric", hour12: false }).format(new Date()), 10) % 24;
-  return `Hello, SMP Tijuana, ${h < 12 ? "good morning" : h < 18 ? "good afternoon" : "good evening"}, this is Sofia speaking.`;
+  // Mismo formato que el saludo de Andrew en New City (buenos días antes de 12, tardes hasta las 7, noches después).
+  return `Hello, ${h < 12 ? "good morning" : h < 19 ? "good afternoon" : "good evening"}, SMP Tijuana, this is Sofia. How can I help you?`;
 }
 const ACCOUNT_SHA256 = "5c8e1903e6a221f67b3234926a7be811782693b5bb0da78cac1943ecf4676f91"; // huella de la cuenta de Twilio del dueño
 async function sha256(t) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
