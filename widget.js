@@ -1,18 +1,21 @@
-/* SMP Tijuana: chat con IA (botón verde) y llamada / te llamamos (botón azul). */
+/* SMP Tijuana: WhatsApp (botón verde), chat con IA (botón azul marino) y llamada (botón azul).
+   Número del SMP: +1 858 242 4580 (llamadas con Sofía y WhatsApp). */
 (function(){
   if (window.__smpWidget) return; window.__smpWidget = true;
   var ES = /^es/i.test(navigator.language || '');
+  var SMP_NUM = '18582424580';
+  var MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
   function t(es, en){ return ES ? es : en; }
 
   var css = ''
   + '.smp-fab{position:fixed;right:20px;width:58px;height:58px;border-radius:50%;border:none;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.3);z-index:9990;}'
   + '.smp-fab svg{width:1.6rem;height:1.6rem;}'
-  + '#smp-chat-fab{bottom:20px;background:#25D366;}'
-  + '#smp-call-fab{bottom:90px;background:#1e88e5;}'
+  + '#smp-wa-fab{bottom:20px;background:#25D366;text-decoration:none;}#smp-chat-fab{bottom:90px;background:#0F1B2D;color:#C9A84C;}'
+  + '#smp-call-fab{bottom:160px;background:#1e88e5;}'
   + '.smp-box{position:fixed;display:none;flex-direction:column;overflow:hidden;background:#fff;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1a1a1a;z-index:9995;}'
   + '.smp-box.open{display:flex;}'
   + '#smp-chat{inset:0;width:100%;height:100vh;height:100dvh;z-index:10000;}'
-  + '#smp-call{bottom:160px;right:20px;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 190px);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.3);}'
+  + '#smp-call{bottom:230px;right:20px;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 190px);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.3);}'
   + '.smp-head{display:flex;align-items:center;gap:10px;color:#fff;padding:10px 12px;}'
   + '#smp-chat .smp-head{background:#075e54;padding-top:max(10px,env(safe-area-inset-top));}'
   + '#smp-call .smp-head{background:#1e88e5;justify-content:space-between;padding:14px 16px;}'
@@ -41,16 +44,19 @@
   + 'body.smp-full{overflow:hidden;}body.smp-full .smp-fab,body.smp-full #smp-ctoast{display:none;}'
   + '#smp-fabs{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;z-index:9989;color-scheme:light;}'
   + '#smp-fabs .smp-fab,#smp-fabs #smp-ctoast{pointer-events:auto;}'
-  + '.smp-fab{bottom:calc(20px + env(safe-area-inset-bottom));}#smp-call-fab{bottom:calc(90px + env(safe-area-inset-bottom));}'
+  + '.smp-fab{bottom:calc(20px + env(safe-area-inset-bottom));}#smp-chat-fab{bottom:calc(90px + env(safe-area-inset-bottom));}#smp-call-fab{bottom:calc(160px + env(safe-area-inset-bottom));}'
   + '#smp-chat[popover]{margin:0;padding:0;border:0;max-width:none;max-height:none;}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var chatIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
   var phoneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h3l1.5 4-2 1.3a12 12 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4z"/></svg>';
+  var waIcon = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm8.4-18.2A11.8 11.8 0 0 0 1.7 17.8L0 24l6.3-1.7A11.8 11.8 0 0 0 23.8 12c0-3.2-1.2-6.1-3.4-8.4z"/></svg>';
+  var waText = encodeURIComponent(t('Hola, quiero informaci\u00f3n sobre micropigmentaci\u00f3n capilar (SMP).','Hi, I would like information about scalp micropigmentation (SMP).'));
   var wrap = document.createElement('div');
   wrap.innerHTML = ''
   + '<button class="smp-fab" id="smp-call-fab" aria-label="Call">' + phoneIcon + '</button>'
   + '<button class="smp-fab" id="smp-chat-fab" aria-label="Chat">' + chatIcon + '</button>'
+  + '<a class="smp-fab" id="smp-wa-fab" href="https://wa.me/' + SMP_NUM + '?text=' + waText + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + waIcon + '</a>'
   + '<div class="smp-box" id="smp-chat" role="dialog" aria-label="Chat SMP Tijuana">'
   +   '<div class="smp-head"><button class="smp-back" id="smp-chat-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>'
   +   '<div class="smp-av">SMP</div><div><strong>SMP Tijuana</strong><small>' + t('en línea · responde al instante','online · replies instantly') + '</small></div></div>'
@@ -80,7 +86,7 @@
   function toTop(el){ if(!canTop) return; try{ el.setAttribute('popover','manual'); el.showPopover(); }catch(e){} }
   function offTop(el){ if(!canTop) return; try{ el.hidePopover(); }catch(e){} }
   var fabs=document.createElement('div'); fabs.id='smp-fabs';
-  fabs.appendChild($('smp-call-fab')); fabs.appendChild($('smp-chat-fab'));
+  fabs.appendChild($('smp-call-fab')); fabs.appendChild($('smp-chat-fab')); fabs.appendChild($('smp-wa-fab'));
   document.body.appendChild(fabs);
   toTop(fabs);
   /* Pixel de Meta (Contact) y conversión de Google Ads al abrir el chat o la llamada */
@@ -114,6 +120,7 @@
   });
   if(location.hash==='#chat') setTimeout(openChat, 300);
   $('smp-chat-fab').addEventListener('click', openChat);
+  $('smp-wa-fab').addEventListener('click', function(){ track('whatsapp'); });
   $('smp-chat-close').addEventListener('click', function(){ offTop(box); box.classList.remove('open'); document.body.classList.remove('smp-full'); toTop(fabs); });
   function ask(text, imgs){
     busy=true; send.disabled=true;
@@ -170,7 +177,7 @@
   /* Botón azul: inicia la llamada directo (solo pide permiso de micrófono si hace falta) */
   var fab=$('smp-call-fab'), vcall=null, calling=false;
   var toast=document.createElement('div'); toast.id='smp-ctoast';
-  toast.style.cssText='position:fixed;right:88px;bottom:96px;background:#1e88e5;color:#fff;padding:8px 14px;border-radius:999px;font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25);z-index:9991;display:none;max-width:calc(100vw - 120px);';
+  toast.style.cssText='position:fixed;right:88px;bottom:166px;background:#1e88e5;color:#fff;padding:8px 14px;border-radius:999px;font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 16px rgba(0,0,0,.25);z-index:9991;display:none;max-width:calc(100vw - 120px);';
   fabs.appendChild(toast);
   var hangIcon='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1A15.4 15.4 0 0 0 12 9z"/></svg>';
   function say(txt, ms){ toast.textContent=txt; toast.style.display=txt?'':'none'; if(ms) setTimeout(function(){ if(toast.textContent===txt) toast.style.display='none'; }, ms); }
@@ -213,6 +220,8 @@
   function clearFx(){ fxNodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} }); fxNodes=[]; }
 
   fab.addEventListener('click', function(){
+    // En celular, el botón azul marca directo al número del SMP (contesta Sofía), sin pedir micrófono.
+    if(MOBILE && !calling){ track('call'); location.href='tel:+' + SMP_NUM; return; }
     if(calling){ stopRing(); clearFx(); endCall(t('Llamada terminada. ¡Gracias!','Call ended. Thank you!')); return; }
     track('call'); setLive(true); ac(); say(t('Llamando…','Calling…'));
     var sdk=import('https://cdn.jsdelivr.net/npm/retell-client-js-sdk@3.0.4/+esm');
