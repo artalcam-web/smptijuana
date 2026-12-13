@@ -69,7 +69,7 @@ export async function onRequestGet({ request, env }) {
     const { agent, engine, llm } = await llmOf(env, ag);
     return json({ name: agent.agent_name, engine, begin_message: llm && llm.begin_message, start_speaker: llm && llm.start_speaker,
       model: llm && llm.model, prompt: llm && llm.general_prompt, states: llm && (llm.states || []).map((x) => x.name),
-      tools: llm && (llm.general_tools || []).map((t) => t.url ? t.name + " → " + String(t.url).split("?")[0] : t.name), is_published: agent.is_published, version: agent.version, dyn: llm && llm.default_dynamic_variables });
+      tools: llm && (llm.general_tools || []).map((t) => t.url ? t.name + " → " + String(t.url).split("?")[0] : t.name), is_published: agent.is_published, version: agent.version, voice_id: agent.voice_id, agent_name: agent.agent_name, last_modified: agent.last_modification_timestamp, dyn: llm && llm.default_dynamic_variables });
   }
   return json(await status(env));
 }
