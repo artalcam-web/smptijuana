@@ -1,6 +1,6 @@
 /* SMP Tijuana: floating buttons, all three the same size.
    WhatsApp: +1 858 242 4580. Calls: +1 619 775 3133 (Sofía answers calls).
-   Text message (SMS): +52 664 219 0802, the page's original Mexico number.
+   Text message (SMS): +1 (619) 775-3133, answered by the assistant (functions/api/telnyx/sms.js).
    No button opens the text assistant (the chat stays only as the WhatsApp bot behind 858). */
 (function(){
   if (window.__smpWidget) return; window.__smpWidget = true;
@@ -8,7 +8,7 @@
   function t(es, en){ return ES ? es : en; }
   var msg = encodeURIComponent(t('Hola, quiero información sobre micropigmentación capilar (SMP).', "Hi! I'd like info about scalp micropigmentation (SMP)."));
   var WA = 'https://wa.me/18582424580?text=' + msg;
-  var SMS = 'sms:+526642190802?&body=' + msg;
+  var SMS = 'sms:+16197753133?&body=' + msg;
   var TEL = 'tel:+16197753133';
 
   var css = ''

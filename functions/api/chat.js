@@ -21,7 +21,7 @@ ALWAYS reply in the language the client writes in (English or Spanish), briefly 
 Business information:
 - All procedures are done by Master Estefany Ruiz, specialist with 7 international certifications in scalp micropigmentation. "Master" is an industry designation, not a medical title.
 - Address: New City Medical Plaza, Paseo del Centenario 9580, Interior 708, Piso 7, Zona Río, 22010 Tijuana, B.C. About 5 minutes from the San Ysidro border crossing by rideshare ($3–5 USD).
-- WhatsApp: +1 (858) 242-4580. Phone calls: +1 (619) 775-3133. Text messages (SMS): +52 664 219 0802. Bilingual team (English and Spanish).
+- WhatsApp: +1 (858) 242-4580. Phone calls and text messages (SMS): +1 (619) 775-3133. Bilingual team (English and Spanish).
 - What SMP is: a non-surgical cosmetic procedure that places micro-dots of pigment to recreate the look of hair follicles. It does NOT grow hair. It is cosmetic, not a medical treatment. Results vary by person.
 - The three SMP options:
   a) SHAVED LOOK (buzz cut effect): for receding hairline, crown loss, or advanced/full baldness; the client keeps the head shaved and SMP recreates a fresh buzz cut with a defined hairline.
@@ -153,6 +153,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   const chatId = String(body.chatId || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 24) || "sinid" + Date.now();
   const lastUser = messages[messages.length - 1].content;
+  // Lo que llega por texto (SMS) nunca se manda a Meta: así lo promete /privacy/.
+  const viaSms = chatId.startsWith("sms");
 
   if (!env.AI || !env.CHATS) {
     return json({
@@ -190,18 +192,18 @@ export async function onRequestPost({ request, env, waitUntil }) {
         : `¡Gracias! Recibimos tu anticipo y tu cita está CONFIRMADA ✅ La fecha ya es tuya, nadie más te la puede ganar.\n${when} (3 horas) con Master Estefany Ruiz.\nNew City Medical Plaza, Paseo del Centenario 9580, Interior 708, Piso 7, Zona Río, Tijuana.\nVen con el cabello limpio y seco. Cualquier duda, escríbenos aquí o por WhatsApp al +1 (858) 242-4580.`;
       const event = { name: "Purchase", id: "dep-" + conf.id, value: parseFloat(st.depositAmount) || 0, currency: st.depositCurrency || "USD" };
       waitUntil(notifyWhatsApp(env, `💰 Procedimiento CONFIRMADO (anticipo recibido) – SMP Tijuana\n${niceDate(conf.date, conf.time, "es")} (3 h)\nNombre: ${conf.name}\nTeléfono: ${conf.phone}\nServicio: ${conf.service}\nComprobante: ${receipt.desc || "(ver en el panel)"}\nPanel: https://smptijuana.com/admin`, "confirmed"));
-      waitUntil(metaEvent(env, request, "Purchase", { eventId: event.id, phone: conf.phone, value: event.value || undefined, currency: event.currency, sourceUrl: request.headers.get("referer") || undefined }));
+      if (!viaSms) waitUntil(metaEvent(env, request, "Purchase", { eventId: event.id, phone: conf.phone, value: event.value || undefined, currency: event.currency, sourceUrl: request.headers.get("referer") || undefined }));
       waitUntil(saveChat(env, rec, chatId, lastUser, reply, lang, request, { appt: conf, images: imgIds, photos: headPhotos }));
       return json({ reply, event });
     }
   }
 
   // Contexto para el modelo
-  let extra = "";
+  let extra = viaSms ? "\n\nCHANNEL: this conversation is by SMS text message. Keep replies under 300 characters when possible, no emojis, no buttons or clip icon: photos are sent as a picture message to this same number. You already have the client's phone number: +" + chatId.slice(3) + "; do not ask for it." : "";
   try {
     const slots = await freeSlots(env, st);
     const now = localParts();
-    extra = `\n\nNOW in Tijuana: ${WD[new Date(now.date + "T12:00:00Z").getUTCDay()]} ${now.date} ${now.time}.\nAVAILABLE SLOTS for a 3-hour procedure (date: start times):\n` + (describeSlots(slots, 10) || "none – tell them the team will contact them to schedule (use HELP).");
+    extra += `\n\nNOW in Tijuana: ${WD[new Date(now.date + "T12:00:00Z").getUTCDay()]} ${now.date} ${now.time}.\nAVAILABLE SLOTS for a 3-hour procedure (date: start times):\n` + (describeSlots(slots, 10) || "none – tell them the team will contact them to schedule (use HELP).");
   } catch {}
   const prev = (rec && rec.photos) || [];
   if (prev.length) extra += `\n\nPHOTOS RECEIVED EARLIER (automatic analysis):\n` + prev.slice(-8).map((p, i) => `${i + 1}. ${p.desc || p.kind}`).join("\n");
@@ -262,7 +264,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if ((st.depositImages || []).length) image = st.depositImages;
     event = { name: "Schedule", id: "appt-" + booked.id };
     waitUntil(notifyWhatsApp(env, `🗓️ Nuevo apartado de procedimiento (falta anticipo) – SMP Tijuana\n${niceDate(booked.date, booked.time, "es")} (3 h)\nNombre: ${booked.name}\nTeléfono: ${booked.phone}\nServicio: ${booked.service}\nFotos: ${booked.photos.length}\nSe libera en ${st.holdHours} h si no manda comprobante.\nPanel: https://smptijuana.com/admin`, "request"));
-    waitUntil(metaEvent(env, request, "Schedule", { eventId: event.id, phone: booked.phone, sourceUrl: request.headers.get("referer") || undefined }));
+    if (!viaSms) waitUntil(metaEvent(env, request, "Schedule", { eventId: event.id, phone: booked.phone, sourceUrl: request.headers.get("referer") || undefined }));
   }
   if (!reply) reply = lang === "en" ? "Done! Anything else I can help you with?" : "¡Listo! ¿Te ayudo con algo más?";
 
